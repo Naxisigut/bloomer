@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayModelName, displayModelNames, isRewardModel, REWARD_LABEL } from '../public/models.js';
+import { displayModelName, displayModelNames, isQwen4Model, isRewardModel, isWatchModel, REWARD_LABEL } from '../public/models.js';
 
 test('display names keep short ids and drop a single org prefix', () => {
   assert.equal(displayModelName('Qwen3.5-9B'), 'Qwen3.5-9B');
@@ -38,6 +38,19 @@ test('reward pseudo models are recognised but never treated as a real model', ()
     assert.equal(isRewardModel(id), false, String(id));
   }
   assert.equal(displayModelName('Qwen3-32B'), 'Qwen3-32B');
+});
+
+test('qwen4 is a watch-only model even with an org prefix', () => {
+  for (const id of ['qwen4-35b-a3b', 'Qwen4-35B-A3B', 'org/qwen4-35b-a3b', 'Qwen4 35B']) {
+    assert.equal(isQwen4Model(id), true, id);
+    assert.equal(isWatchModel(id), true, id);
+  }
+  for (const id of ['Qwen3.5-9B', 'qwen3.8-27b', 'gemma-4-26b-qat-4bit', '', null]) {
+    assert.equal(isQwen4Model(id), false, String(id));
+    assert.equal(isWatchModel(id), false, String(id));
+  }
+  assert.equal(isWatchModel({ model: 'other', watch_only: true }), true);
+  assert.equal(isWatchModel({ model: 'qwen4-35b-a3b', watch_only: false }), false);
 });
 
 test('reward labels stay unique even though every reward row shares one label', () => {

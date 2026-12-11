@@ -64,6 +64,7 @@ type CandidateView struct {
 	RatioSource            string             `json:"ratio_source"`
 	Cohort                 string             `json:"cohort"`
 	Insufficient           bool               `json:"insufficient"`
+	WatchOnly              bool               `json:"watch_only"`
 	TierAvgProviders       *float64           `json:"tier_avg_providers"`
 	AllAvgProviders        float64            `json:"all_avg_providers"`
 	All                    *CandidateHourView `json:"all"`
@@ -854,7 +855,7 @@ func pickTarget(current string, rec *Recommendation, cands []Candidate, download
 func eligibleCandidates(cands []Candidate) []Candidate {
 	var out []Candidate
 	for _, c := range cands {
-		if c.Downloaded && !c.Insufficient {
+		if c.Downloaded && !c.Insufficient && !observationOnly(c) {
 			out = append(out, c)
 		}
 	}
@@ -942,6 +943,7 @@ func candidateViews(cands []Candidate) []CandidateView {
 			USDPerHourMicro: strconv.FormatInt(c.USDPerHourMicro, 10), TrimmedUSDPerHourMicro: microString(c.TrimmedUSDPerHourMicro),
 			Hour: hourView(c.Hour), PriceSource: c.PriceSource, EffectivePriceMicro: strconv.FormatInt(c.EffectivePriceMicro, 10),
 			InputRatio: c.InputRatio, RatioSource: c.RatioSource, Cohort: c.Cohort, Insufficient: c.Insufficient,
+			WatchOnly:        c.WatchOnly,
 			TierAvgProviders: c.TierAvgProviders, AllAvgProviders: c.AllAvgProviders,
 			All: hourView(c.All), Tier: hourView(c.Tier),
 		}
@@ -1040,7 +1042,7 @@ func candidatesFromView(rows []CandidateView) []Candidate {
 		out[i] = Candidate{
 			Model: c.Model, Downloaded: c.Downloaded, AvgProviders: c.AvgProviders,
 			RequestsPerHour: c.RequestsPerHour, TokensPerHour: c.TokensPerHour,
-			USDPerHourMicro: usd, PriceSource: c.PriceSource, Insufficient: c.Insufficient,
+			USDPerHourMicro: usd, PriceSource: c.PriceSource, Insufficient: c.Insufficient, WatchOnly: c.WatchOnly,
 		}
 	}
 	return out

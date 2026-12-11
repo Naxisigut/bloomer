@@ -1495,6 +1495,9 @@ components:
           description: tier = same chip tier machines; all = whole family+memory cohort (no tier configured or fewer than min_providers same-tier machines).
         insufficient:
           type: boolean
+        watch_only:
+          type: boolean
+          description: True for models shown outside this machine's memory/tier cohort (currently Qwen4). Observation-only; never recommended or auto-switched.
         all:
           nullable: true
           description: Short-window figures for the whole family+memory cohort.

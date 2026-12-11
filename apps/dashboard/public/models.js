@@ -17,6 +17,23 @@ export function displayModelName(id) {
   return parts.at(-1) || id;
 }
 
+// Qwen4 only runs on larger-memory Max/Ultra machines, so the network cohort
+// still shows it as observation-only data for 64GB Pro boxes.
+export function isQwen4Model(id) {
+  if (typeof id !== 'string' || !id) return false;
+  const name = displayModelName(id).toLowerCase().replace(/[_\s]+/g, '-');
+  return name.startsWith('qwen4');
+}
+
+export function isWatchModel(candidateOrId) {
+  if (candidateOrId && typeof candidateOrId === 'object') {
+    if (candidateOrId.watch_only === true) return true;
+    if (candidateOrId.watch_only === false) return false;
+    return isQwen4Model(candidateOrId.model);
+  }
+  return isQwen4Model(candidateOrId);
+}
+
 export function displayModelNames(ids) {
   const list = [...ids];
   const shorts = list.map(id => isRewardModel(id) ? `\0${id}` : displayModelName(id));

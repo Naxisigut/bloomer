@@ -1,6 +1,6 @@
 import { DASHBOARD_TIMEZONE } from './data.js';
 import { smoothLinePath } from './home-revenue.js';
-import { displayModelName, displayModelNames } from './models.js';
+import { displayModelName, displayModelNames, isWatchModel } from './models.js';
 
 export function priceSourceLabel(source) {
   if (source === 'fallback') return '兜底价';
@@ -59,6 +59,7 @@ function validateCandidate(candidate) {
     && optionalMicro(candidate.effective_price_micro) && (absent(candidate.input_ratio) || (Number.isFinite(candidate.input_ratio) && candidate.input_ratio >= 0))
     && (absent(candidate.ratio_source) || ['own', 'network', 'none'].includes(candidate.ratio_source))
     && (absent(candidate.cohort) || ['tier', 'all'].includes(candidate.cohort))
+    && (absent(candidate.watch_only) || typeof candidate.watch_only === 'boolean')
     && (absent(candidate.tier_avg_providers) || Number.isFinite(candidate.tier_avg_providers))
     && (absent(candidate.all_avg_providers) || Number.isFinite(candidate.all_avg_providers))
     && validateWindow(candidate.all) && validateWindow(candidate.tier);
@@ -103,6 +104,10 @@ function candidateRowClass(candidate) {
 export function modelAction(candidate, { currentModel = null, busy = false, demo = false } = {}) {
   const blocked = demo ? '演示设备不执行远程操作。' : busy ? '正在执行另一项操作，请等待结束后再试。' : '';
   if (candidate.model === currentModel) return { kind: 'current', label: '当前模型', disabled: true, hint: '已是当前运行模型。' };
+  if (isWatchModel(candidate)) {
+    if (!candidate.downloaded) return { kind: 'download', label: '下载该模型', disabled: Boolean(blocked), hint: blocked || '该模型超出本机配置，仅作观察；下载后也不会自动切换。' };
+    return { kind: 'switch', label: '切换到该模型', disabled: true, hint: blocked || '该模型超出本机配置，仅作观察，不切换。' };
+  }
   if (!candidate.downloaded) return { kind: 'download', label: '下载该模型', disabled: Boolean(blocked), hint: blocked || '下载完成后可切换，不会自动切换。' };
   return { kind: 'switch', label: '切换到该模型', disabled: Boolean(blocked), hint: blocked || '将替换整套托管模型。' };
 }
@@ -285,7 +290,9 @@ export function renderCandidatesTable(candidates, escape, options = {}) {
   const rows = scoped.map(candidate => {
     const muted = candidateRowClass(candidate);
     const isCurrent = candidate.model === currentModel;
-    const tags = (isCurrent ? ' <span class="network-rates-tag">当前</span>' : '') + (candidate.downloaded ? '' : ' <span class="network-rates-tag">未下载</span>');
+    const tags = (isCurrent ? ' <span class="network-rates-tag">当前</span>' : '')
+      + (isWatchModel(candidate) ? ' <span class="network-rates-tag" title="数据来自更大内存的 Max/Ultra 机器，本机无法运行">非本机配置</span>' : '')
+      + (candidate.downloaded ? '' : ' <span class="network-rates-tag">未下载</span>');
     const note = priceNote(candidate);
     const allProviders = Number.isFinite(candidate.all_avg_providers) ? candidate.all_avg_providers : candidate.avg_providers;
     const providers = `${formatCount(candidate.tier_avg_providers)}/${formatCount(allProviders)}`;
@@ -894,10 +901,12 @@ export function createNetworkRatesUI({ query, selectedDevice, escape, switcher =
   // with the reason, rather than turning into a download from a chart.
   function chipActionFor(model) {
     const candidate = (rates?.candidates || []).find(item => item.model === model);
+    const watchOnly = candidate ? isWatchModel(candidate) : isWatchModel(model);
     const blocked = deviceID === 'demo' ? '演示设备不执行远程操作。'
       : switcher?.busy ? '正在执行另一项操作，请等待结束后再试。'
-        : candidate && !candidate.downloaded ? '该模型尚未下载，请先在「模型估算」下载。'
-          : '';
+        : watchOnly ? '该模型超出本机配置，仅作观察，不切换。'
+          : candidate && !candidate.downloaded ? '该模型尚未下载，请先在「模型估算」下载。'
+            : '';
     const current = model === rates?.current_model;
     return {
       kind: 'switch',

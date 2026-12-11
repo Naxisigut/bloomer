@@ -19,7 +19,9 @@ func TestClientStatsFiltersAndStreams(t *testing.T) {
     {"id":"b","chip_family":"M3","memory_gb":64,"current_model":"skip","requests_served":1,"tokens_generated":1},
     {"id":"c","chip_family":"M4","memory_gb":32,"current_model":"skip","requests_served":1,"tokens_generated":1},
     {"id":"","chip_family":"M4","memory_gb":64,"current_model":"x","requests_served":1,"tokens_generated":1},
-    {"id":"d","chip_family":"M4","memory_gb":64,"current_model":"","requests_served":1,"tokens_generated":1}
+    {"id":"d","chip_family":"M4","memory_gb":64,"current_model":"","requests_served":1,"tokens_generated":1},
+    {"id":"q","chip_family":"M5","chip_tier":"Max","memory_gb":128,"current_model":"qwen4-35b-a3b","requests_served":3,"tokens_generated":30},
+    {"id":"r","chip_family":"M5","chip_tier":"Ultra","memory_gb":128,"current_model":"other-128","requests_served":3,"tokens_generated":30}
   ],
   "more_noise":{"providers":[{"id":"ghost"}]}
 }`
@@ -39,8 +41,11 @@ func TestClientStatsFiltersAndStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.At.UTC().Format("2006-01-02T15:04:05Z") != "2026-10-22T10:00:00Z" || len(snap.Providers) != 1 || snap.Providers[0].ID != "a" || snap.Providers[0].Tier != "Pro" {
+	if snap.At.UTC().Format("2006-01-02T15:04:05Z") != "2026-10-22T10:00:00Z" || len(snap.Providers) != 2 || snap.Providers[0].ID != "a" || snap.Providers[0].Tier != "Pro" {
 		t.Fatalf("unexpected snapshot %+v", snap)
+	}
+	if snap.Providers[1].ID != "q" || snap.Providers[1].Model != "qwen4-35b-a3b" || snap.Providers[1].Tier != "Max" {
+		t.Fatalf("qwen4 should bypass memory filter: %+v", snap.Providers)
 	}
 	if snap.Prompt24h != 8300 || snap.Output24h != 1000 || NetworkRatio(snap) != 8.3 {
 		t.Fatalf("unexpected snapshot %+v", snap)

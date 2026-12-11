@@ -71,6 +71,9 @@ type Candidate struct {
 	RatioSource            string
 	Cohort                 string
 	Insufficient           bool
+	// WatchOnly is true for models included outside the machine's own memory/tier
+	// cohort (currently Qwen4). They are shown for reference and never recommended.
+	WatchOnly bool
 	// TierAvgProviders is the same-tier average; nil when chip_tiers is empty.
 	TierAvgProviders *float64
 	AllAvgProviders  float64

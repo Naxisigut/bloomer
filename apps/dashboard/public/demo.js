@@ -46,6 +46,12 @@ function demoNetworkRates(clock) {
     recommendation: { model: 'DeepSeek-R1-Distill-Qwen-32B', usd_per_hour_micro: '142500', fallback: false },
     candidates: [
       {
+        model: 'qwen4-35b-a3b', downloaded: false, avg_providers: 48, busy_ratio: 0.71, requests_per_hour: 42.0, tokens_per_hour: 210000,
+        usd_per_hour_micro: '168000', trimmed_usd_per_hour_micro: '151000', price_source: 'official', effective_price_micro: '800000', input_ratio: 3.1, ratio_source: 'network', cohort: 'tier', insufficient: false, watch_only: true, tier_avg_providers: 48, all_avg_providers: 48,
+        all: demoWindow(5, 48, 0.71, 42, 210000, '168000', '151000'), tier: demoWindow(5, 48, 0.71, 42, 210000, '168000', '151000'),
+        hour: { samples: 30, avg_providers: 46, busy_ratio: 0.68, requests_per_hour: 40.2, tokens_per_hour: 198000, usd_per_hour_micro: '158400', trimmed_usd_per_hour_micro: '142000' },
+      },
+      {
         model: 'DeepSeek-R1-Distill-Qwen-32B', downloaded: true, avg_providers: 8.5, busy_ratio: 0.62, requests_per_hour: 118.2, tokens_per_hour: 365000,
         usd_per_hour_micro: '142500', trimmed_usd_per_hour_micro: '121000', price_source: 'official', effective_price_micro: '390400', input_ratio: 4.2, ratio_source: 'own', cohort: 'tier', insufficient: false, tier_avg_providers: 8.5, all_avg_providers: 14,
         all: demoWindow(5, 14, 0.5, 90, 280000, '109000', '98000'), tier: demoWindow(5, 8.5, 0.62, 118.2, 365000, '142500', '121000'),
@@ -89,6 +95,7 @@ function demoTokenTrend(clock) {
   const step = 5 * 60_000;
   const start = Math.floor((+clock - 24 * 3_600_000) / step) * step;
   const specs = [
+    { model: 'qwen4-35b-a3b', tokens: (hours, recent) => 210000 + 12000 * Math.sin(hours / 2.4) + recent * 8000, providers: { all: 48, tier: 48 }, requestDivisor: 5000 },
     { model: 'DeepSeek-R1-Distill-Qwen-32B', tokens: (hours, recent) => 300000 + 18000 * Math.sin(hours / 3.2) + recent * 18000, providers: { all: 8.5, tier: 8.5 }, requestDivisor: 8000 },
     { model: 'Qwen3-32B', tokens: (hours, recent) => 330000 + 14000 * Math.sin(hours / 2.7 + 1.2) - recent * 22000, providers: { all: 9, tier: 9 }, requestDivisor: 3000 },
     { model: 'Qwen3-8B', tokens: hours => 410000 + 16000 * Math.sin(hours / 2.1 + 0.4), providers: { all: 22, tier: 1.2 }, requestDivisor: 800 },

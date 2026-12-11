@@ -18,7 +18,8 @@ const (
 )
 
 // Diff aggregates per-provider counter deltas by model. Providers whose chip tier is in tiers
-// are additionally aggregated under ScopeTier.
+// are additionally aggregated under ScopeTier. Watch-only models (Qwen4) are counted in
+// ScopeTier even when their machines sit outside those tiers, so 同档 still shows them.
 func Diff(prev, next Snapshot, interval time.Duration, tiers []string) (intervals []Interval, valid bool) {
 	if !next.At.After(prev.At) {
 		return nil, false
@@ -71,7 +72,7 @@ func Diff(prev, next Snapshot, interval time.Duration, tiers []string) (interval
 			continue
 		}
 		add(key{n.Model, ""}, dr, dt)
-		if tierSet[n.Tier] {
+		if len(tierSet) > 0 && (tierSet[n.Tier] || isWatchModel(n.Model)) {
 			add(key{n.Model, ScopeTier}, dr, dt)
 		}
 	}
@@ -258,7 +259,7 @@ func Estimate(in EstimateInput) (cands []Candidate, samples int) {
 			USDPerHourMicro: st.USDPerHourMicro, TrimmedUSDPerHourMicro: st.TrimmedUSDPerHourMicro,
 			PriceSource: source, EffectivePriceMicro: effective, InputRatio: ratio, RatioSource: ratioSource,
 			Cohort: cohort, Insufficient: st.AvgProviders < float64(in.MinProviders),
-			AllAvgProviders: avgProviders(short[key{model, ""}], samples),
+			WatchOnly: isWatchModel(model), AllAvgProviders: avgProviders(short[key{model, ""}], samples),
 		}
 		allStats := statsFor(short[key{model, ""}], samples, effective)
 		c.All = &allStats
@@ -289,7 +290,7 @@ func Recommend(cands []Candidate, samples, window int, nearZero int64, fallbackM
 	}
 	var eligible []Candidate
 	for _, c := range cands {
-		if c.Downloaded && !c.Insufficient {
+		if c.Downloaded && !c.Insufficient && !observationOnly(c) {
 			eligible = append(eligible, c)
 		}
 	}
@@ -315,7 +316,7 @@ func Recommend(cands []Candidate, samples, window int, nearZero int64, fallbackM
 	}
 	top := eligible[0]
 	for _, c := range cands {
-		if c.Downloaded && !c.Insufficient {
+		if c.Downloaded && !c.Insufficient && !observationOnly(c) {
 			top = c
 			break
 		}

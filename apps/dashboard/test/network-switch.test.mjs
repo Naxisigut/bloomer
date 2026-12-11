@@ -21,6 +21,18 @@ test('the running model and undownloaded models never offer a switch', () => {
   assert.match(missing.hint, /不会自动切换/);
 });
 
+test('watch-only qwen4 can be downloaded but never switched', () => {
+  const missing = modelAction({ ...base, model: 'qwen4-35b-a3b', downloaded: false, watch_only: true }, { currentModel: 'other' });
+  assert.equal(missing.kind, 'download');
+  assert.equal(missing.disabled, false);
+  assert.match(missing.hint, /仅作观察/);
+
+  const downloaded = modelAction({ ...base, model: 'qwen4-35b-a3b', watch_only: true }, { currentModel: 'other' });
+  assert.equal(downloaded.kind, 'switch');
+  assert.equal(downloaded.disabled, true);
+  assert.match(downloaded.hint, /不切换/);
+});
+
 test('busy and demo devices disable the action but keep it visible', () => {
   for (const [context, expected] of [[{ busy: true }, /另一项操作/], [{ demo: true }, /演示设备/]]) {
     const action = modelAction(base, { currentModel: 'other', ...context });

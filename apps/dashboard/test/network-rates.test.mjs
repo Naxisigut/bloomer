@@ -105,6 +105,9 @@ test('candidate table shows short-window columns, provider counts, combined pric
   assert.match(html, /25%/);
   assert.match(html, /未下载/);
   assert.match(html, /兜底价/);
+  const watchHtml = renderCandidatesTable([{ ...rates.candidates[2], model: 'qwen4-35b-a3b', watch_only: true }], String);
+  assert.match(watchHtml, /非本机配置/);
+  assert.match(watchHtml, /qwen4-35b-a3b/);
   assert.equal(formatShare(null), '—');
   assert.equal(formatUsdPerMillionMicro('220000'), '$0.220/M');
   assert.equal(relativeToCurrent('120000', '0'), null);

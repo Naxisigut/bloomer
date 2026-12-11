@@ -117,6 +117,38 @@ func TestDiffTierScopeBusyAndMax(t *testing.T) {
 	}
 }
 
+func TestDiffWatchModelCountsInTier(t *testing.T) {
+	base := time.Date(2026, 10, 22, 10, 0, 0, 0, time.UTC)
+	prev := Snapshot{At: base, Providers: []ProviderSnap{
+		{ID: "p1", Model: "qwen4-35b-a3b", Tier: "Max", Tokens: 100},
+		{ID: "p2", Model: "other", Tier: "Max", Tokens: 100},
+	}}
+	next := Snapshot{At: base.Add(5 * time.Minute), Providers: []ProviderSnap{
+		{ID: "p1", Model: "qwen4-35b-a3b", Tier: "Max", Tokens: 400},
+		{ID: "p2", Model: "other", Tier: "Max", Tokens: 400},
+	}}
+	ivs, ok := Diff(prev, next, 5*time.Minute, []string{"Pro"})
+	if !ok {
+		t.Fatal("diff")
+	}
+	var qwenAll, qwenTier, otherAll, otherTier bool
+	for _, iv := range ivs {
+		switch {
+		case iv.Model == "qwen4-35b-a3b" && iv.Scope == "":
+			qwenAll = iv.Providers == 1 && iv.DeltaTokens == 300
+		case iv.Model == "qwen4-35b-a3b" && iv.Scope == ScopeTier:
+			qwenTier = iv.Providers == 1 && iv.DeltaTokens == 300
+		case iv.Model == "other" && iv.Scope == "":
+			otherAll = iv.Providers == 1 && iv.DeltaTokens == 300
+		case iv.Model == "other" && iv.Scope == ScopeTier:
+			otherTier = true
+		}
+	}
+	if !qwenAll || !qwenTier || !otherAll || otherTier {
+		t.Fatalf("watch model should appear in tier, other Max should not: %+v", ivs)
+	}
+}
+
 func TestEstimateRevenueTierFallbackAndWindows(t *testing.T) {
 	now := time.Date(2026, 10, 22, 11, 0, 0, 0, time.UTC)
 	var intervals []Interval
@@ -273,5 +305,18 @@ func TestRecommend(t *testing.T) {
 	rec = Recommend(cands, 6, 6, 10000, "gemma-4-26b-qat-4bit")
 	if rec == nil || !rec.Fallback {
 		t.Fatal(rec)
+	}
+	cands = []Candidate{
+		{Model: "qwen4-35b-a3b", Downloaded: true, USDPerHourMicro: 900000, Insufficient: false, WatchOnly: true},
+		{Model: "a", Downloaded: true, USDPerHourMicro: 500000, Insufficient: false},
+	}
+	rec = Recommend(cands, 6, 6, 10000, "gemma-4-26b-qat-4bit")
+	if rec == nil || rec.Model != "a" || rec.Fallback {
+		t.Fatalf("watch-only qwen4 must not be recommended: %+v", rec)
+	}
+	cands[0].WatchOnly = false
+	rec = Recommend(cands, 6, 6, 10000, "gemma-4-26b-qat-4bit")
+	if rec == nil || rec.Model != "a" || rec.Fallback {
+		t.Fatalf("qwen4 by name must not be recommended: %+v", rec)
 	}
 }

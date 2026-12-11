@@ -230,7 +230,10 @@ func decodeProviders(dec *json.Decoder, families map[string]bool, memoryGB int) 
 		if row.ID == "" || row.CurrentModel == "" {
 			continue
 		}
-		if !families[row.ChipFamily] || row.MemoryGB != memoryGB {
+		if !families[row.ChipFamily] {
+			continue
+		}
+		if row.MemoryGB != memoryGB && !isWatchModel(row.CurrentModel) {
 			continue
 		}
 		out = append(out, ProviderSnap{

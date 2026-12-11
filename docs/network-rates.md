@@ -18,6 +18,7 @@ Agent 定期拉取公开统计与官方价格，按对照组差值估算各模�
 ## 对照组
 
 - 筛选 `chip_family ∈ chip_families` 且 `memory_gb == memory_gb`；`current_model` 为空的 provider 不计入。
+- **Qwen4 例外**：名称（去掉组织前缀）以 `qwen4` 开头的模型不受 `memory_gb` 限制，只要芯片族匹配就计入；配置了 `chip_tiers` 时也写入同档，即使实际机器是 Max/Ultra。这些候选标 `watch_only`，看板显示「非本机配置」，不参与推荐和自动切换。数字来自更大内存机器，不能当作本机可跑配置。
 - 配置了 `chip_tiers`（默认 `["Pro"]`）时，另按 `chip_tier` 汇总一份同档数据。推荐和自动切换仍按模型选择：同档平均台数 ≥ `min_providers` 时用同档（`cohort: tier`），否则退回全组（`cohort: all`）。`chip_tiers` 设为 `[]` 时始终用全组。看板展示与此独立：刷新按钮左侧可在「全组 / 同档」间切换，所有模型使用同一口径，不再按模型混用。
 - 相邻快照间隔需在 `[0.5, 2] × interval_minutes` 内才产生有效差值；`snapshot_at` 未变化时跳过本轮写入。
 - 估算窗口为最近 `window_samples`（默认 5，约 10 分钟）个有效间隔，用于推荐、自动切换和看板候选表。接口仍计算 `hour`（最近 60 分钟），看板不再展示。
