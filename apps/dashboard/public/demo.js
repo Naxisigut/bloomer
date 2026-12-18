@@ -223,12 +223,28 @@ function demoAnalysis(params, clock) {
   };
 }
 
+function demoSurgeAlert(clock) {
+  const since = new Date(+clock - 6 * 60_000).toISOString();
+  return {
+    available: true, enabled: false, duration_minutes: 10, resident_models: ['gpt-oss-20b', 'Qwen3.5-9B'], bark_enabled: true,
+    window_minutes: 2, min_providers: 2, chip_tiers: ['Pro'], baseline_hours: 24, baseline_usd_per_hour_micro: '6200',
+    evaluated_at: new Date(+clock - 20_000).toISOString(), blocked_reason: null,
+    models: [
+      { model: 'qwen3.5-35b-a3b', resident: false, downloaded: true, avg_providers: 3.4, usd_per_hour_micro: '41800', above: true, surging_since: since, alerted: false },
+      { model: 'Qwen3.5-9B', resident: true, downloaded: true, avg_providers: 9.1, usd_per_hour_micro: '7300', above: false, surging_since: null, alerted: false },
+      { model: 'gpt-oss-20b', resident: true, downloaded: true, avg_providers: 22.5, usd_per_hour_micro: '5400', above: false, surging_since: null, alerted: false },
+      { model: 'gemma-4-26b-qat-4bit', resident: false, downloaded: false, avg_providers: 6, usd_per_hour_micro: '400', above: false, surging_since: null, alerted: false },
+    ],
+  };
+}
+
 export function demoQuery(route, params = new URLSearchParams(), clock = new Date()) {
   if (route === 'alert-test') throw new AppError(403, 'demo_read_only', '演示设备不发送测试推送。');
   if (route === 'alerts') return { items: [{ id: 1, type: 'coordinator_disconnected', event: 'recovered', level: 'active', device_name: '演示 Mac', title: '演示 Mac · 协调器连接已恢复', body: '设备：演示 Mac\n告警：协调器连接中断\n已恢复，持续 4 小时 21 分钟。', created_at: clock.toISOString(), first_triggered_at: new Date(+clock - 261 * 60_000).toISOString(), last_push_at: clock.toISOString(), recovered: true, duration_seconds: 261 * 60, delivery_status: 'sent', attempts: 1, last_attempt_at: clock.toISOString(), next_attempt_at: null }] };
 
   if (route.startsWith('control')) throw new AppError(403, 'demo_read_only', '演示设备不执行远程操作。');
   if (route === 'long-task-restart' || route === 'no-task-restart') return { enabled: false };
+  if (route === 'surge-alert') return demoSurgeAlert(clock);
   if (!['health', 'overview', 'summary', 'earnings', 'stats', 'analysis', 'device-state', 'network-rates', 'network-rates-token-trend'].includes(route)) throw new AppError(404, 'not_found', '接口不存在。');
   if (route === 'device-state') return demoState(clock);
   if (route === 'network-rates') return demoNetworkRates(clock);

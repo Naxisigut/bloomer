@@ -8,7 +8,7 @@ import (
 
 func TestDefaultNetworkRates(t *testing.T) {
 	n := DefaultNetworkRates()
-	if !n.Enabled || n.IntervalMinutes != 2 || n.WindowSamples != 5 || n.AutoSwitch || n.SwitchMinIntervalMinutes != 30 ||
+	if !n.Enabled || n.IntervalSeconds != 30 || n.IntervalMinutes != 0 || n.WindowSamples != 20 || n.AutoSwitch || n.SwitchMinIntervalMinutes != 30 ||
 		n.SwitchAdvantageRatio != 0.2 || n.FallbackModel != "gemma-4-26b-qat-4bit" || n.MemoryGB != 64 ||
 		n.MinProviders != 3 || n.NearZeroMicroUSDPerHour != 1000 {
 		t.Fatal(n)
@@ -32,13 +32,26 @@ func TestDefaultNetworkRates(t *testing.T) {
 func TestNetworkRatesPartialConfiguration(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")
-	os.WriteFile(path, []byte(`{"network_rates":{"interval_minutes":10,"chip_families":["M5"]}}`), 0600)
+	os.WriteFile(path, []byte(`{"network_rates":{"interval_seconds":60,"chip_families":["M5"]}}`), 0600)
 	c, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.NetworkRates.IntervalMinutes != 10 || c.NetworkRates.WindowSamples != 5 || !c.NetworkRates.Enabled ||
+	if c.NetworkRates.IntervalSeconds != 60 || c.NetworkRates.WindowSamples != 20 || !c.NetworkRates.Enabled ||
 		c.NetworkRates.FallbackModel != "gemma-4-26b-qat-4bit" || len(c.NetworkRates.ChipFamilies) != 1 || c.NetworkRates.ChipFamilies[0] != "M5" {
+		t.Fatal(c.NetworkRates)
+	}
+}
+
+func TestNetworkRatesLegacyIntervalMinutesIgnored(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	os.WriteFile(path, []byte(`{"network_rates":{"interval_minutes":2,"window_samples":5}}`), 0600)
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.NetworkRates.IntervalSeconds != 30 || c.NetworkRates.IntervalMinutes != 2 || c.NetworkRates.WindowSamples != 5 {
 		t.Fatal(c.NetworkRates)
 	}
 }
@@ -48,7 +61,9 @@ func TestNetworkRatesValidation(t *testing.T) {
 	for _, tc := range []struct {
 		mutate func(*NetworkRates)
 	}{
-		{func(n *NetworkRates) { n.IntervalMinutes = 0 }},
+		{func(n *NetworkRates) { n.IntervalSeconds = 14 }},
+		{func(n *NetworkRates) { n.IntervalSeconds = 3601 }},
+		{func(n *NetworkRates) { n.IntervalMinutes = -1 }},
 		{func(n *NetworkRates) { n.WindowSamples = 1 }},
 		{func(n *NetworkRates) { n.SwitchMinIntervalMinutes = 0 }},
 		{func(n *NetworkRates) { n.SwitchAdvantageRatio = -0.1 }},

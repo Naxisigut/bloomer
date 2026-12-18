@@ -91,6 +91,32 @@ func TestModelTokenTotalsSkipsAdjustmentsAndOtherAccounts(t *testing.T) {
 	}
 }
 
+func TestDeviceTaskEarningsOnlyCountsOwnProviders(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTest(t)
+	at := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	insert := func(account, id, provider string, amount int64, when time.Time) {
+		if _, err := s.writer.ExecContext(ctx, `INSERT INTO earnings VALUES(?,?,?,'pk','job','m',?,1,1,?)`, account, id, provider, amount, when.UnixMicro()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert("acct", "1", "mine", 300, at)
+	insert("acct", "2", "mine", 200, at.Add(-25*time.Hour))
+	insert("acct", "3", "other-device", 900, at)
+	insert("acct", "4", RewardProviderID, 5000, at)
+	insert("other", "5", "mine", 700, at)
+	if _, ok, err := s.DeviceTaskEarnings(ctx, "acct", at.Add(-24*time.Hour)); err != nil || ok {
+		t.Fatal("identity unknown must not report a baseline", ok, err)
+	}
+	if _, err := s.writer.ExecContext(ctx, "INSERT INTO device_provider_ids(identity_hash,provider_id) VALUES('h','mine')"); err != nil {
+		t.Fatal(err)
+	}
+	total, ok, err := s.DeviceTaskEarnings(ctx, "acct", at.Add(-24*time.Hour))
+	if err != nil || !ok || total != 300 {
+		t.Fatal(total, ok, err)
+	}
+}
+
 func TestNetRateSwitchRetentionAndSummaryLimit(t *testing.T) {
 	ctx := context.Background()
 	s, _ := openTest(t)

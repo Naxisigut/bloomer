@@ -121,6 +121,19 @@ FROM earnings WHERE account_id=? AND created_at_us>=? AND completion_tokens>0 GR
 	return out, rows.Err()
 }
 
+// DeviceTaskEarnings sums this device's task earnings since a time. Account rewards are not
+// tied to a Provider and are excluded. ok is false until a device Provider is known.
+func (s *Store) DeviceTaskEarnings(ctx context.Context, accountID string, since time.Time) (int64, bool, error) {
+	var providers, total int64
+	err := s.reader.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM device_provider_ids),
+coalesce((SELECT sum(amount_micro_usd) FROM earnings WHERE account_id=? AND created_at_us>=?
+ AND provider_id IN (SELECT provider_id FROM device_provider_ids)),0)`, accountID, since.UTC().UnixMicro()).Scan(&providers, &total)
+	if err != nil {
+		return 0, false, err
+	}
+	return total, providers > 0, nil
+}
+
 func (s *Store) InsertNetRateSwitch(ctx context.Context, r netrates.SwitchRecord) (int64, error) {
 	body, err := marshalSwitchSummary(r.Summary)
 	if err != nil {

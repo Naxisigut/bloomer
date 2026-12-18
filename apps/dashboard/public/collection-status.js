@@ -1,4 +1,4 @@
-const DEFAULT_NETWORK_INTERVAL_MINUTES = 2;
+const DEFAULT_NETWORK_INTERVAL_SECONDS = 120;
 
 function leg(participate, ok, detail) {
   return { participate, ok, detail };
@@ -20,9 +20,11 @@ function deviceLeg(deviceState) {
   return leg(true, ok, ok ? '运行状态采集正常' : collected ? '运行状态采集已中断' : '运行状态尚未采集');
 }
 
-function networkIntervalMinutes(networkRates) {
+function networkIntervalSeconds(networkRates) {
+  const seconds = networkRates?.interval_seconds;
+  if (Number.isInteger(seconds) && seconds >= 15 && seconds <= 3600) return seconds;
   const minutes = networkRates?.interval_minutes;
-  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 60 ? minutes : DEFAULT_NETWORK_INTERVAL_MINUTES;
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 60 ? minutes * 60 : DEFAULT_NETWORK_INTERVAL_SECONDS;
 }
 
 function networkLeg(networkRates, now) {
@@ -31,7 +33,7 @@ function networkLeg(networkRates, now) {
   const failed = typeof networkRates?.last_error === 'string' && networkRates.last_error !== '';
   const updatedAt = Date.parse(networkRates?.updated_at);
   const age = now - updatedAt;
-  const fresh = !failed && Number.isFinite(updatedAt) && age >= -5000 && age <= networkIntervalMinutes(networkRates) * 2 * 60_000;
+  const fresh = !failed && Number.isFinite(updatedAt) && age >= -5000 && age <= networkIntervalSeconds(networkRates) * 2 * 1000;
   let detail = '全网数据采集正常';
   if (!fresh) detail = failed ? '全网数据最近一次采集失败' : Number.isFinite(updatedAt) ? '全网数据采集已中断' : '全网数据尚未采集';
   return leg(true, fresh, detail);

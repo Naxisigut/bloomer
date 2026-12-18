@@ -99,6 +99,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.noTaskRestart(w, r, requestID)
 		return
 	}
+	if r.URL.Path == "/v1/device/surge-alert" {
+		h.surgeAlert(w, r, requestID)
+		return
+	}
 	if r.URL.Path == "/v1/alerts" || r.URL.Path == "/v1/alerts/test" {
 		h.alertEndpoints(w, r, requestID)
 		return

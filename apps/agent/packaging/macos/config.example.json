@@ -14,8 +14,8 @@
   "access_token_file": "~/Library/Application Support/Bloomer/agent/access.token",
   "network_rates": {
     "enabled": true,
-    "interval_minutes": 2,
-    "window_samples": 5,
+    "interval_seconds": 30,
+    "window_samples": 20,
     "auto_switch": false,
     "switch_min_interval_minutes": 30,
     "switch_advantage_ratio": 0.2,

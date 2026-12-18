@@ -7,6 +7,7 @@ import { createControlUI } from './control-ui.js';
 import { createControlModelsStore } from './control-models.js';
 import { createNetworkRatesUI } from './network-rates.js';
 import { createNetworkSwitch } from './network-switch.js';
+import { createSurgeUI } from './surge-ui.js';
 import { createContextMenu } from './context-menu.js';
 import { displayModelName, displayModelNames } from './models.js';
 import { DeviceStore } from './connections.js';
@@ -109,6 +110,10 @@ const alertUI = createAlertUI({ query, selectedDevice, currentView: () => state.
 // re-entering the devices view never repeats the CLI probe.
 const controlModels = createControlModelsStore({ query });
 const controlUI = createControlUI({ submitControl: (id, body) => client.submit(id, body), submitLongTaskRestart: (id, enabled) => client.submitLongTaskRestart(id, enabled), submitNoTaskRestart: (id, enabled) => client.submitNoTaskRestart(id, enabled), models: controlModels, query, selectedDevice, currentView: () => state.view, escape, dateTime, refreshState: () => deviceUI.refresh() });
+const surgeUI = createSurgeUI({
+  query, submit: (id, settings) => client.submitSurgeAlert(id, settings), selectedDevice, currentView: () => state.view,
+  currentTab: () => deviceTabs.find(button => button.classList.contains('selected'))?.dataset.deviceTab, escape, dateTime,
+});
 const contextMenu = createContextMenu();
 // The switcher is created first because the network view renders its buttons;
 // its callbacks close over `networkRatesUI`, which is assigned just after.
@@ -137,6 +142,7 @@ function renderDevices() {
   }).join('');
   deviceUI.render();
   controlUI.render();
+  surgeUI.render();
   networkRatesUI.render();
   alertUI.render();
 }
@@ -284,7 +290,8 @@ function setView(view, { load = true } = {}) {
   [$('#page-title').textContent, $('#page-subtitle').textContent] = pageCopy[view];
   $('.page-heading').hidden = view === 'overview';
   $$('.nav-item').forEach(button => { button.classList.toggle('active', button.dataset.view === view); if (button.dataset.view === view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
-  if (view === 'devices') { checkDevices(); deviceUI.refresh(); controlUI.refresh(); }
+  if (view === 'devices') { checkDevices(); deviceUI.refresh(); controlUI.refresh(); surgeUI.refresh(); }
+  else surgeUI.stop();
   if (view === 'alerts') alertUI.refresh();
   if (view === 'overview' && load) { homeRevenue.refresh(); loadRecentEarnings(); }
   if (view === 'analysis') {
@@ -321,6 +328,8 @@ function selectDeviceTab(tab, { focus = false } = {}) {
   });
   if (focus) active.focus();
   preference('deviceTab', active.dataset.deviceTab);
+  if (active.dataset.deviceTab === 'surge' && state.view === 'devices') surgeUI.refresh();
+  else surgeUI.stop();
 }
 const stackedSidebar = matchMedia('(max-width:900px)');
 const devicesStickyTop = () => stackedSidebar.matches ? $('.sidebar').offsetHeight : 0;
@@ -358,7 +367,7 @@ $('#refresh').addEventListener('click', async () => {
     return;
   }
   if (state.view === 'devices') {
-    deviceUI.refresh(); resetAutoRefreshBackoff(); await checkDevices(); await refreshSummary(); controlUI.refresh();
+    deviceUI.refresh(); resetAutoRefreshBackoff(); await checkDevices(); await refreshSummary(); controlUI.refresh(); surgeUI.refresh();
     return;
   }
   loadData();

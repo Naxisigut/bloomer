@@ -23,7 +23,11 @@ import (
 var ErrDisabled = errors.New("alerts disabled")
 var shanghai, _ = time.LoadLocation("Asia/Shanghai")
 var ruleTypes = []string{"coordinator_disconnected", "connection_flapping", "provider_not_running", "model_not_ready", "no_earnings", "provider_state_unknown"}
-var labels = map[string]string{"coordinator_disconnected": "协调器连接中断", "connection_flapping": "连接频繁重连", "provider_not_running": "Provider 进程停止", "model_not_ready": "模型未就绪", "no_earnings": "设备长时间无收益", "provider_state_unknown": "Provider 状态未知", "test": "测试推送"}
+var labels = map[string]string{"coordinator_disconnected": "协调器连接中断", "connection_flapping": "连接频繁重连", "provider_not_running": "Provider 进程停止", "model_not_ready": "模型未就绪", "no_earnings": "设备长时间无收益", "provider_state_unknown": "Provider 状态未知", "test": "测试推送", HighValueSurge: "高价潮"}
+
+// HighValueSurge records are one-off notices: several models can surge at once, so a new
+// notice never supersedes another one that is still waiting for delivery.
+const HighValueSurge = "high_value_surge"
 
 type Record struct {
 	ID               int64      `json:"id"`
@@ -306,7 +310,7 @@ func (m *Manager) record(kind, event string, at, start time.Time, detail string)
 func (m *Manager) enqueue(ctx context.Context, tx *sql.Tx, r *Record) error {
 	// A recovery supersedes undelivered triggers, so a delayed retry cannot
 	// announce an old outage after its recovery. History still explains the result.
-	if r.Type != "test" {
+	if r.Type != "test" && r.Type != HighValueSurge {
 		rows, err := tx.QueryContext(ctx, "SELECT record_json FROM alert_outbox WHERE alert_type=?", r.Type)
 		if err != nil {
 			return err
@@ -382,6 +386,28 @@ func (m *Manager) Test(ctx context.Context) (Record, error) {
 	}
 	return r, err
 }
+
+// Enabled reports whether Bark delivery is configured.
+func (m *Manager) Enabled() bool { return m.policy.Enabled }
+
+// NotifySurge queues one high-value surge notice through the Bark outbox.
+func (m *Manager) NotifySurge(ctx context.Context, title, body string, since time.Time) error {
+	if !m.policy.Enabled {
+		return ErrDisabled
+	}
+	at := m.now().UTC()
+	r := Record{
+		Type: HighValueSurge, Event: "triggered", Level: "active", DeviceName: m.policy.DeviceName,
+		Title: m.policy.DeviceName + " · " + title, Body: "设备：" + m.policy.DeviceName + "\n" + body,
+		CreatedAt: at, FirstTriggeredAt: since.UTC(), DurationSeconds: max(0, int64(at.Sub(since)/time.Second)), DeliveryStatus: "pending",
+	}
+	err := m.db.Write(ctx, func(tx *sql.Tx) error { return m.enqueue(ctx, tx, &r) })
+	if err == nil {
+		m.signal()
+	}
+	return err
+}
+
 func (m *Manager) Records(ctx context.Context) ([]Record, error) { return Records(ctx, m.db) }
 func Records(ctx context.Context, db *store.Store) ([]Record, error) {
 	out := make([]Record, 0)

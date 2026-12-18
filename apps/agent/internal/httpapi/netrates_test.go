@@ -33,7 +33,7 @@ func TestNetworkRatesHTTP(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
-	if w := request("GET", "/v1/device/network-rates", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"enabled":true`) || !strings.Contains(w.Body.String(), `"interval_minutes":2`) {
+	if w := request("GET", "/v1/device/network-rates", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"enabled":true`) || !strings.Contains(w.Body.String(), `"interval_seconds":30`) || !strings.Contains(w.Body.String(), `"interval_minutes":1`) {
 		t.Fatal(w.Code, w.Body)
 	}
 	if w := request("GET", "/v1/device/network-rates?x=1", ""); w.Code != 400 {

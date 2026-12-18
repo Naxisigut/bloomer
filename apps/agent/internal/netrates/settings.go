@@ -131,14 +131,19 @@ func (s *Settings) ResetFailures() error {
 }
 
 func (s *Settings) persistLocked() error {
-	body, err := json.Marshal(settingsPayload{
+	return writePrivateJSON(s.path, settingsPayload{
 		AutoSwitch: s.autoSwitch, AutoSwitchSince: s.since, LastSwitchAt: s.lastSwitchAt,
 		Failures: s.failures, BackoffUntil: s.backoffUntil,
 	})
+}
+
+// writePrivateJSON replaces path atomically with a 0600 JSON file.
+func writePrivateJSON(path string, v any) error {
+	body, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), ".network-rates-*")
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
@@ -156,7 +161,7 @@ func (s *Settings) persistLocked() error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), s.path)
+	return os.Rename(f.Name(), path)
 }
 
 func backoffDuration(failures int) time.Duration {

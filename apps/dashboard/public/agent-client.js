@@ -2,9 +2,10 @@ import { AppError } from './errors.js';
 import { validateDevice } from './connections.js';
 import { demoQuery } from './demo.js';
 import { validateNetworkRatesResponse, validateNetworkRatesTokenTrendResponse } from './network-rates.js';
+import { validateSurgeAlertResponse, validateSurgeAlertSettings } from './surge-ui.js';
 import { MAX_MODELS } from './palette.js';
 
-const routes = { alerts: '/v1/alerts', 'alert-test': '/v1/alerts/test', health: '/v1/health', overview: '/v1/account/overview', summary: '/v1/account/summary', earnings: '/v1/earnings', stats: '/v1/earnings/stats', analysis: '/v1/earnings/analysis', 'device-state': '/v1/device/state', control: '/v1/device/control', 'control-models': '/v1/device/control/models', 'control-jobs': '/v1/device/control/jobs', 'long-task-restart': '/v1/device/long-task-restart', 'no-task-restart': '/v1/device/no-task-restart', 'network-rates': '/v1/device/network-rates', 'network-rates-token-trend': '/v1/device/network-rates/token-trend' };
+const routes = { alerts: '/v1/alerts', 'alert-test': '/v1/alerts/test', health: '/v1/health', overview: '/v1/account/overview', summary: '/v1/account/summary', earnings: '/v1/earnings', stats: '/v1/earnings/stats', analysis: '/v1/earnings/analysis', 'device-state': '/v1/device/state', control: '/v1/device/control', 'control-models': '/v1/device/control/models', 'control-jobs': '/v1/device/control/jobs', 'long-task-restart': '/v1/device/long-task-restart', 'no-task-restart': '/v1/device/no-task-restart', 'surge-alert': '/v1/device/surge-alert', 'network-rates': '/v1/device/network-rates', 'network-rates-token-trend': '/v1/device/network-rates/token-trend' };
 const messages = {
   analysis_unsupported: '该设备 Agent 尚不支持收益分析，请升级 Agent。',
   device_identity_unavailable: '设备身份尚未识别，暂时无法统计本机收益。',
@@ -17,6 +18,8 @@ const messages = {
   summary_unsupported: '该设备 Agent 尚不支持合并摘要接口。',
   long_task_restart_unsupported: '该设备 Agent 尚不支持 Qwen3.5 9B 超时重启，请升级 Agent。',
   no_task_restart_unsupported: '该设备 Agent 尚不支持无任务自动重启，请升级 Agent。',
+  surge_alert_unsupported: '该设备 Agent 尚不支持高价潮提醒，请升级 Agent。',
+  surge_alert_unavailable: '设备端未开启全网数据采集，高价潮提醒不可用。',
   control_busy: '设备正在执行另一项操作，请等待结束后再试。',
   request_conflict: '此请求编号已用于其他操作，请刷新后重新提交。',
   origin_forbidden: '该设备仍限制网页来源，请升级 Agent 后重试。',
@@ -68,6 +71,9 @@ function validateResponse(route, body, operation) {
   if (route === 'network-rates-token-trend') {
     try { return validateNetworkRatesTokenTrendResponse(body); } catch { throw invalidResponse(); }
   }
+  if (route === 'surge-alert') {
+    try { return validateSurgeAlertResponse(body); } catch { throw invalidResponse(); }
+  }
   return body;
 }
 
@@ -104,6 +110,7 @@ export async function queryAgent(device, route, params = new URLSearchParams(), 
     if (route.startsWith('network-rates') && [404, 405, 501].includes(response.status)) throw new AppError(404, 'network_rates_unsupported', messages.network_rates_unsupported);
     if (route === 'long-task-restart' && [404, 405, 501].includes(response.status)) throw new AppError(404, 'long_task_restart_unsupported', messages.long_task_restart_unsupported);
     if (route === 'no-task-restart' && [404, 405, 501].includes(response.status)) throw new AppError(404, 'no_task_restart_unsupported', messages.no_task_restart_unsupported);
+    if (route === 'surge-alert' && [404, 405, 501].includes(response.status)) throw new AppError(404, 'surge_alert_unsupported', messages.surge_alert_unsupported);
     if (Number(response.headers.get('content-length')) > 8_000_000) throw invalidResponse();
     if (!response.body) throw invalidResponse();
     reader = response.body.getReader();
@@ -161,6 +168,11 @@ export function validateNoTaskRestartSettings(body) {
 export function submitNoTaskRestart(device, enabled, options) {
   return queryAgent(device, 'no-task-restart', new URLSearchParams(), options, validateNoTaskRestartSettings({ enabled }));
 }
+export function submitSurgeAlert(device, settings, options) {
+  let body;
+  try { body = validateSurgeAlertSettings(settings); } catch { throw new AppError(400, 'invalid_request', '高价潮设置格式无效。'); }
+  return queryAgent(device, 'surge-alert', new URLSearchParams(), options, body);
+}
 export function createAgentClient(store, options = {}) {
   return {
     query(route, params, id = store.selected, signal) {
@@ -184,6 +196,10 @@ export function createAgentClient(store, options = {}) {
     submitNoTaskRestart(id, enabled) {
       if (id === 'demo') return Promise.reject(new AppError(403, 'demo_read_only', '演示设备不执行远程操作。'));
       return submitNoTaskRestart(store.get(id), enabled, options);
+    },
+    async submitSurgeAlert(id, settings) {
+      if (id === 'demo') throw new AppError(403, 'demo_read_only', '演示设备不执行远程操作。');
+      return submitSurgeAlert(store.get(id), settings, options);
     },
     async connect(input, save = false) {
       const device = validateDevice(input);

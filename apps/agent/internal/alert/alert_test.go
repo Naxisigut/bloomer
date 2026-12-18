@@ -610,3 +610,39 @@ func TestDeliveryDoesNotBlockTelemetryAndShutdownKeepsOutbox(t *testing.T) {
 		t.Fatal("shutdown lost outbox", n, err)
 	}
 }
+
+func TestSurgeNoticesQueueIndependentlyAndDeliver(t *testing.T) {
+	m, _, _ := setup(t)
+	ctx := context.Background()
+	since := base.Add(-12 * time.Minute)
+	if err := m.NotifySurge(ctx, "高价潮 · a", "模型：a", since); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.NotifySurge(ctx, "高价潮 · b", "模型：b", since); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := m.db.ReadDB().QueryRow("SELECT count(*) FROM alert_outbox").Scan(&n); err != nil || n != 2 {
+		t.Fatal("a second surge must not supersede the first", n, err)
+	}
+	for {
+		sent, err := m.dispatch(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !sent {
+			break
+		}
+	}
+	records := history(t, m)
+	if len(records) != 2 || records[0].Type != HighValueSurge || records[0].DeliveryStatus != "sent" || records[1].DeliveryStatus != "sent" {
+		t.Fatalf("records: %+v", records)
+	}
+	if records[1].Title != "测试 Mac · 高价潮 · a" || records[1].Body != "设备：测试 Mac\n模型：a" || records[1].DurationSeconds != 720 || records[1].Level != "active" {
+		t.Fatalf("record: %+v", records[1])
+	}
+	m.policy.Enabled = false
+	if err := m.NotifySurge(ctx, "x", "y", since); !errors.Is(err, ErrDisabled) {
+		t.Fatal(err)
+	}
+}

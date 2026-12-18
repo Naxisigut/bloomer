@@ -26,7 +26,9 @@ func Diff(prev, next Snapshot, interval time.Duration, tiers []string) (interval
 	}
 	elapsed := next.At.Sub(prev.At)
 	min := time.Duration(float64(interval) * 0.5)
-	max := time.Duration(float64(interval) * 2)
+	// A poll that lands on an unchanged upstream snapshot is skipped, so the next pair can
+	// legitimately span two upstream periods plus clock jitter.
+	max := time.Duration(float64(interval) * 2.5)
 	if elapsed < min || elapsed > max {
 		return nil, false
 	}
@@ -366,35 +368,44 @@ type TokenTrendSeries struct {
 // candidate table: round(delta_tokens / (providers * hours)). Total is the cohort rate:
 // round(delta_tokens / hours). Requests and RequestsTotal use the same formulas with
 // delta_requests. Intervals with providers<=0, hours<=0, delta_tokens<0, or
-// delta_requests<0 are skipped and not filled with zeros. A non-empty models list keeps
-// that order; an empty list returns every remaining model sorted by name.
-func OutputTokenTrend(intervals []Interval, models []string) []TokenTrendSeries {
+// delta_requests<0 are skipped and not filled with zeros. A positive bucket merges the
+// intervals ending in the same bucket into one point at the latest end time; zero keeps one
+// point per interval. A non-empty models list keeps that order; an empty list returns every
+// remaining model sorted by name.
+func OutputTokenTrend(intervals []Interval, models []string, bucket time.Duration) []TokenTrendSeries {
 	type sample struct {
-		at            time.Time
-		tokens        int64
-		total         int64
-		requests      int64
-		requestsTotal int64
+		at                         time.Time
+		deltaTokens, deltaRequests int64
+		providerHours, hours       float64
 	}
-	byModel := map[string]map[int64]sample{}
+	byModel := map[string]map[int64]*sample{}
 	for _, iv := range intervals {
 		hours := iv.EndedAt.Sub(iv.StartedAt).Hours()
 		if iv.Providers <= 0 || hours <= 0 || iv.DeltaTokens < 0 || iv.DeltaRequests < 0 {
 			continue
 		}
-		key := iv.EndedAt.UTC().UnixMicro()
+		end := iv.EndedAt.UTC()
+		key := end.UnixMicro()
+		if bucket > 0 {
+			key = end.Truncate(bucket).UnixMicro()
+		}
 		points := byModel[iv.Model]
 		if points == nil {
-			points = map[int64]sample{}
+			points = map[int64]*sample{}
 			byModel[iv.Model] = points
 		}
-		points[key] = sample{
-			at:            iv.EndedAt.UTC(),
-			tokens:        int64(math.Round(float64(iv.DeltaTokens) / (float64(iv.Providers) * hours))),
-			total:         int64(math.Round(float64(iv.DeltaTokens) / hours)),
-			requests:      int64(math.Round(float64(iv.DeltaRequests) / (float64(iv.Providers) * hours))),
-			requestsTotal: int64(math.Round(float64(iv.DeltaRequests) / hours)),
+		s := points[key]
+		if s == nil {
+			s = &sample{}
+			points[key] = s
 		}
+		if end.After(s.at) {
+			s.at = end
+		}
+		s.deltaTokens += iv.DeltaTokens
+		s.deltaRequests += iv.DeltaRequests
+		s.providerHours += float64(iv.Providers) * hours
+		s.hours += hours
 	}
 	var order []string
 	if len(models) > 0 {
@@ -424,7 +435,13 @@ func OutputTokenTrend(intervals []Interval, models []string) []TokenTrendSeries 
 		series := TokenTrendSeries{Model: model, Points: make([]TokenTrendPoint, 0, len(keys))}
 		for _, key := range keys {
 			pt := points[key]
-			series.Points = append(series.Points, TokenTrendPoint{At: pt.at, Tokens: pt.tokens, Total: pt.total, Requests: pt.requests, RequestsTotal: pt.requestsTotal})
+			series.Points = append(series.Points, TokenTrendPoint{
+				At:            pt.at,
+				Tokens:        int64(math.Round(float64(pt.deltaTokens) / pt.providerHours)),
+				Total:         int64(math.Round(float64(pt.deltaTokens) / pt.hours)),
+				Requests:      int64(math.Round(float64(pt.deltaRequests) / pt.providerHours)),
+				RequestsTotal: int64(math.Round(float64(pt.deltaRequests) / pt.hours)),
+			})
 		}
 		out = append(out, series)
 	}

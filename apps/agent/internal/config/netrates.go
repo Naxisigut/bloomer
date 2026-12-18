@@ -11,7 +11,10 @@ import (
 var chipFamilyID = regexp.MustCompile(`^[A-Za-z0-9]{1,16}$`)
 
 type NetworkRates struct {
-	Enabled                  bool     `json:"enabled"`
+	Enabled         bool `json:"enabled"`
+	IntervalSeconds int  `json:"interval_seconds"`
+	// IntervalMinutes is accepted so older configuration files still load; IntervalSeconds
+	// is the only collection interval in use.
 	IntervalMinutes          int      `json:"interval_minutes"`
 	WindowSamples            int      `json:"window_samples"`
 	AutoSwitch               bool     `json:"auto_switch"`
@@ -28,8 +31,8 @@ type NetworkRates struct {
 func DefaultNetworkRates() NetworkRates {
 	return NetworkRates{
 		Enabled:                  true,
-		IntervalMinutes:          2,
-		WindowSamples:            5,
+		IntervalSeconds:          30,
+		WindowSamples:            20,
 		AutoSwitch:               false,
 		SwitchMinIntervalMinutes: 30,
 		SwitchAdvantageRatio:     0.2,
@@ -43,8 +46,11 @@ func DefaultNetworkRates() NetworkRates {
 }
 
 func (n NetworkRates) Validate() error {
-	if n.IntervalMinutes < 1 || n.IntervalMinutes > 60 {
-		return errors.New("network_rates.interval_minutes must be between 1 and 60")
+	if n.IntervalSeconds < 15 || n.IntervalSeconds > 3600 {
+		return errors.New("network_rates.interval_seconds must be between 15 and 3600")
+	}
+	if n.IntervalMinutes < 0 || n.IntervalMinutes > 60 {
+		return errors.New("network_rates.interval_minutes must be between 0 and 60")
 	}
 	if n.WindowSamples < 2 || n.WindowSamples > 48 {
 		return errors.New("network_rates.window_samples must be between 2 and 48")

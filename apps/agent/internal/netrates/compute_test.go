@@ -20,7 +20,7 @@ func TestOutputTokenTrendPerModelPerMachineHour(t *testing.T) {
 		{StartedAt: later, EndedAt: later.Add(5 * time.Minute), Model: "skip-neg", Providers: 1, DeltaTokens: -1},
 		{StartedAt: later, EndedAt: later.Add(5 * time.Minute), Model: "skip-neg-requests", Providers: 1, DeltaTokens: 1000, DeltaRequests: -1},
 	}
-	all := OutputTokenTrend(intervals, nil)
+	all := OutputTokenTrend(intervals, nil, 0)
 	if len(all) != 3 || all[0].Model != "a" || all[1].Model != "b" || all[2].Model != "c" {
 		t.Fatalf("all models: %+v", all)
 	}
@@ -30,13 +30,48 @@ func TestOutputTokenTrendPerModelPerMachineHour(t *testing.T) {
 	if len(all[1].Points) != 1 || all[1].Points[0].Tokens != 36000 || all[1].Points[0].Total != 36000 || all[1].Points[0].Requests != 0 || all[1].Points[0].RequestsTotal != 0 || all[2].Points[0].Tokens != 108000 || all[2].Points[0].Total != 108000 || all[2].Points[0].Requests != 0 || all[2].Points[0].RequestsTotal != 0 {
 		t.Fatalf("b/c: %+v %+v", all[1], all[2])
 	}
-	selected := OutputTokenTrend(intervals, []string{"b", "a", "missing"})
+	selected := OutputTokenTrend(intervals, []string{"b", "a", "missing"}, 0)
 	if len(selected) != 2 || selected[0].Model != "b" || selected[1].Model != "a" || selected[0].Points[0].Tokens != 36000 || selected[1].Points[0].Tokens != 36000 || selected[1].Points[0].Total != 72000 {
 		t.Fatalf("selected models: %+v", selected)
 	}
-	empty := OutputTokenTrend(nil, []string{"a"})
+	empty := OutputTokenTrend(nil, []string{"a"}, 0)
 	if empty == nil || len(empty) != 0 {
 		t.Fatalf("empty: %#v", empty)
+	}
+}
+
+func TestOutputTokenTrendBucketsShortIntervals(t *testing.T) {
+	base := time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC)
+	step := 30 * time.Second
+	var intervals []Interval
+	for i := 0; i < 6; i++ {
+		start := base.Add(time.Duration(i) * step)
+		intervals = append(intervals, Interval{StartedAt: start, EndedAt: start.Add(step), Model: "a", Providers: 2, DeltaTokens: int64(100 * (i + 1)), DeltaRequests: 1})
+	}
+	got := OutputTokenTrend(intervals, nil, 2*time.Minute)
+	if len(got) != 1 || len(got[0].Points) != 2 {
+		t.Fatalf("buckets: %+v", got)
+	}
+	first, second := got[0].Points[0], got[0].Points[1]
+	// First bucket holds the intervals ending at 0:30, 1:00 and 1:30; the one ending at 2:00
+	// opens the next bucket with 2:30 and 3:00.
+	if !first.At.Equal(base.Add(90*time.Second)) || first.Total != 600*40 || first.Tokens != 300*40 || first.RequestsTotal != 3*40 {
+		t.Fatalf("first: %+v", first)
+	}
+	if !second.At.Equal(base.Add(3*time.Minute)) || second.Total != 1500*40 || second.Tokens != 750*40 {
+		t.Fatalf("second: %+v", second)
+	}
+}
+
+func TestDiffAcceptsSkippedDuplicateSnapshot(t *testing.T) {
+	base := time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC)
+	prev := Snapshot{At: base, Providers: []ProviderSnap{{ID: "p", Model: "m", Requests: 1, Tokens: 10}}}
+	next := Snapshot{At: base.Add(60*time.Second + 90*time.Microsecond), Providers: []ProviderSnap{{ID: "p", Model: "m", Requests: 2, Tokens: 20}}}
+	if _, ok := Diff(prev, next, 30*time.Second, nil); !ok {
+		t.Fatal("two upstream periods must still pair")
+	}
+	if _, ok := Diff(prev, Snapshot{At: base.Add(76 * time.Second), Providers: next.Providers}, 30*time.Second, nil); ok {
+		t.Fatal("gap beyond 2.5 intervals must not pair")
 	}
 }
 

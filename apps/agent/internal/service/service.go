@@ -130,9 +130,14 @@ func Run(ctx context.Context, c config.Config, version string) (result error) {
 			}
 			return *sample.CurrentModel, true
 		}
+		surgeSettings := netrates.NewSurgeSettings(c.DataDir, logger)
+		surgeSettings.Load()
 		ratesRunner = netrates.NewRunner(c.NetworkRates, ratesSettings, db, ratesClient, controls, currentModel, clock.Now, logger).
 			WithOwnTokenTotals(func(ctx context.Context, since time.Time) (map[string]netrates.TokenTotals, error) {
 				return db.ModelTokenTotals(ctx, c.AccountID, since)
+			}).
+			WithSurge(surgeSettings, alerts.NotifySurge, alerts.Enabled(), func(ctx context.Context, since time.Time) (int64, bool, error) {
+				return db.DeviceTaskEarnings(ctx, c.AccountID, since)
 			})
 	}
 	handler := httpapi.New(db, token, version, c.AccountID, runtime).WithControl(controls).WithAlerts(alerts).WithNetworkRates(ratesRunner).WithLongTask(taskWatch).WithNoTask(idleWatch).WithDeviceStateEnabled(c.DeviceStateEnabled)
@@ -159,7 +164,7 @@ func Run(ctx context.Context, c config.Config, version string) (result error) {
 	}()
 	networkRatesDone := make(chan struct{})
 	if ratesRunner != nil {
-		logger.Info("network rates collection started", "interval_minutes", c.NetworkRates.IntervalMinutes)
+		logger.Info("network rates collection started", "interval_seconds", c.NetworkRates.IntervalSeconds)
 		go func() {
 			defer close(networkRatesDone)
 			ratesRunner.Run(jobsCtx)

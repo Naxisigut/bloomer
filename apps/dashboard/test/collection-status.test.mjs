@@ -35,6 +35,15 @@ test('a disabled collector is left out and an interrupted one fails the summary'
   assert.match(old.detail, /全网数据采集已中断/);
 });
 
+test('network freshness follows interval_seconds before the legacy minutes', () => {
+  const at = age => new Date(now - age).toISOString();
+  const seconds = { enabled: true, last_error: null, interval_seconds: 30, interval_minutes: 1 };
+  assert.equal(collectionStatus({ health, deviceState, networkRates: { ...seconds, updated_at: at(55_000) }, now }).label, '采集正常');
+  assert.equal(collectionStatus({ health, deviceState, networkRates: { ...seconds, updated_at: at(65_000) }, now }).label, '采集异常');
+  const legacy = { enabled: true, last_error: null, interval_minutes: 2 };
+  assert.equal(collectionStatus({ health, deviceState, networkRates: { ...legacy, updated_at: at(200_000) }, now }).label, '采集正常');
+});
+
 test('missing inputs stay in progress', () => {
   assert.equal(collectionStatus({ health, deviceState, now }).label, '读取中');
 });

@@ -286,6 +286,9 @@ paths:
       summary: Per-model output-token trend for the latest candidate set
       description: |
         Returns one series per model for stored intervals in the last 24 hours.
+        Intervals ending in the same 2-minute bucket are merged into one point at the
+        latest end time; sums of deltas, provider-hours and hours replace the
+        per-interval values in the formulas below.
         Each point is tokens per machine per hour, matching the candidate table:
         round(delta_tokens / (providers * hours)). Optional `total` is the cohort
         output tokens per hour: round(delta_tokens / hours). Optional `requests` is
@@ -313,6 +316,66 @@ paths:
           description: Method not allowed
         '503':
           description: database_unavailable
+  /v1/device/surge-alert:
+    get:
+      operationId: getSurgeAlert
+      summary: High-value surge alert settings and current same-tier evaluation
+      description: |
+        A model that is not a resident model is in a surge while its same-tier average
+        earnings over the last 2 minutes (at least 2 machines on average) exceed this
+        device's baseline: task earnings of the device's own Providers over the last
+        24 hours divided by 24, excluding account rewards. When a surge lasts at least
+        duration_minutes, one Bark notice is queued; the same surge is not notified
+        again. One evaluation miss is tolerated, two end the surge. available is false
+        when network_rates is disabled. No query parameters.
+      responses:
+        '200':
+          description: Settings and latest evaluation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SurgeAlertStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '405':
+          description: Method not allowed
+    post:
+      operationId: setSurgeAlert
+      summary: Replace all surge alert settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, duration_minutes, resident_models]
+              additionalProperties: false
+              properties:
+                enabled:
+                  type: boolean
+                duration_minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 240
+                resident_models:
+                  type: array
+                  maxItems: 16
+                  uniqueItems: true
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Updated status (same shape as GET)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SurgeAlertStatus'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: surge_alert_unavailable when network_rates is disabled or the settings file cannot be written
   /v1/device/state:
     get:
       operationId: getDeviceState
@@ -1375,11 +1438,16 @@ components:
           type: integer
         samples:
           type: integer
+        interval_seconds:
+          type: integer
+          minimum: 0
+          maximum: 3600
+          description: Configured model-stats interval in seconds. Zero or absent when the collector is not running or on older agents.
         interval_minutes:
           type: integer
           minimum: 0
           maximum: 60
-          description: Configured model-stats interval in minutes. Zero when the collector is not running.
+          description: interval_seconds rounded up to whole minutes, kept for older dashboards. Zero when the collector is not running.
         updated_at:
           type: string
           format: date-time
@@ -1421,6 +1489,73 @@ components:
         min_providers:
           type: integer
           description: Minimum average machines before a model is marked insufficient. Dashboard uses this for both all and tier views.
+    SurgeAlertStatus:
+      type: object
+      required: [available, enabled, duration_minutes, resident_models, bark_enabled, window_minutes, min_providers, chip_tiers, baseline_hours, baseline_usd_per_hour_micro, evaluated_at, blocked_reason, models]
+      properties:
+        available:
+          type: boolean
+        enabled:
+          type: boolean
+        duration_minutes:
+          type: integer
+        resident_models:
+          type: array
+          items:
+            type: string
+        bark_enabled:
+          type: boolean
+        window_minutes:
+          type: integer
+        min_providers:
+          type: integer
+        chip_tiers:
+          type: array
+          items:
+            type: string
+        baseline_hours:
+          type: integer
+        baseline_usd_per_hour_micro:
+          type: string
+          pattern: '^-?\d+$'
+          nullable: true
+          description: Null until the device's own Provider identity is known.
+        evaluated_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: End time of the latest same-tier interval used.
+        blocked_reason:
+          type: string
+          nullable: true
+          enum: [tier_unavailable, insufficient_samples, stale_data, baseline_unavailable, bark_disabled, null]
+        models:
+          type: array
+          description: Same-tier models, those above the baseline first, then by earnings.
+          items:
+            type: object
+            required: [model, resident, downloaded, avg_providers, usd_per_hour_micro, above, surging_since, alerted]
+            properties:
+              model:
+                type: string
+              resident:
+                type: boolean
+              downloaded:
+                type: boolean
+              avg_providers:
+                type: number
+              usd_per_hour_micro:
+                type: string
+                pattern: '^-?\d+$'
+              above:
+                type: boolean
+                description: Above the baseline with enough machines; always false for resident models.
+              surging_since:
+                type: string
+                format: date-time
+                nullable: true
+              alerted:
+                type: boolean
     NetworkRatesRecommendation:
       type: object
       required: [model, usd_per_hour_micro, fallback]

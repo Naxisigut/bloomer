@@ -19,7 +19,15 @@ import (
 const roundTimeout = 90 * time.Second
 const sampleMaxAge = 10 * time.Minute
 const tokenTrendWindow = 24 * time.Hour
+
+// tokenTrendBucket keeps the 24-hour trend at the point count it had with 2-minute sampling.
+const tokenTrendBucket = 2 * time.Minute
 const longWindow = time.Hour
+
+// estimateLookback bounds the rows read on every round; older rows cannot enter the
+// short or long window of a live estimate.
+const estimateLookback = 2 * longWindow
+const intervalRetention = 3 * 24 * time.Hour
 const ownRatioLookback = 7 * 24 * time.Hour
 
 type netRateStore interface {
@@ -106,7 +114,9 @@ type StatusView struct {
 	Candidates      []CandidateView     `json:"candidates"`
 	Switch          SwitchGateView      `json:"switch"`
 	LastError       *string             `json:"last_error"`
-	IntervalMinutes int                 `json:"interval_minutes"`
+	IntervalSeconds int                 `json:"interval_seconds"`
+	// IntervalMinutes is IntervalSeconds rounded up, for dashboards that predate seconds.
+	IntervalMinutes int `json:"interval_minutes"`
 
 	LongWindowMinutes    int      `json:"long_window_minutes"`
 	SwitchAdvantageRatio float64  `json:"switch_advantage_ratio"`
@@ -170,6 +180,7 @@ type Runner struct {
 	ownTotals      OwnTokenTotals
 	lastSnapshotAt time.Time
 	view           StatusView
+	surge          *surgeState
 }
 
 type estimateState struct {
@@ -182,6 +193,7 @@ type estimateState struct {
 	downloaded                                map[string]bool
 	autoSwitch                                bool
 	autoSince, lastSwitchAt, backoffUntil     *time.Time
+	input                                     EstimateInput
 }
 
 func NewRunner(cfg config.NetworkRates, settings *Settings, store netRateStore, client statsClient, ctl controlBridge, currentModel func(context.Context) (string, bool), now func() time.Time, log *slog.Logger) *Runner {
@@ -194,15 +206,19 @@ func NewRunner(cfg config.NetworkRates, settings *Settings, store netRateStore, 
 	return &Runner{
 		cfg: cfg, settings: settings, store: store, client: client, control: ctl,
 		currentModel: currentModel, now: now, log: log,
-		interval:   time.Duration(cfg.IntervalMinutes) * time.Minute,
+		interval:   time.Duration(cfg.IntervalSeconds) * time.Second,
 		minSwitch:  time.Duration(cfg.SwitchMinIntervalMinutes) * time.Minute,
 		wakeSwitch: make(chan struct{}, 1),
 		view: StatusView{
-			Enabled: true, WindowSamples: cfg.WindowSamples, IntervalMinutes: cfg.IntervalMinutes, Candidates: []CandidateView{},
+			Enabled: true, WindowSamples: cfg.WindowSamples, IntervalSeconds: cfg.IntervalSeconds, IntervalMinutes: legacyIntervalMinutes(cfg.IntervalSeconds), Candidates: []CandidateView{},
 			LongWindowMinutes: int(longWindow / time.Minute), SwitchAdvantageRatio: cfg.SwitchAdvantageRatio,
 			ChipTiers: append([]string{}, cfg.ChipTiers...), MemoryGB: cfg.MemoryGB, MinProviders: cfg.MinProviders,
 		},
 	}
+}
+
+func legacyIntervalMinutes(seconds int) int {
+	return (seconds + 59) / 60
 }
 
 // WithOwnTokenTotals lets estimates use this account's own prompt/completion ratio per model.
@@ -345,9 +361,9 @@ func (r *Runner) TokenTrend(ctx context.Context) (TokenTrendView, error) {
 		return TokenTrendView{}, err
 	}
 	return TokenTrendView{
-		Series: tokenTrendSeriesViews(OutputTokenTrend(intervalsForScope(intervals, tierModels), models)),
-		All:    tokenTrendSeriesViews(OutputTokenTrend(intervalsForCohort(intervals, false), models)),
-		Tier:   tokenTrendSeriesViews(OutputTokenTrend(intervalsForCohort(intervals, true), models)),
+		Series: tokenTrendSeriesViews(OutputTokenTrend(intervalsForScope(intervals, tierModels), models, tokenTrendBucket)),
+		All:    tokenTrendSeriesViews(OutputTokenTrend(intervalsForCohort(intervals, false), models, tokenTrendBucket)),
+		Tier:   tokenTrendSeriesViews(OutputTokenTrend(intervalsForCohort(intervals, true), models, tokenTrendBucket)),
 	}, nil
 }
 
@@ -455,6 +471,7 @@ func (r *Runner) runCollect(parent context.Context) {
 		return
 	}
 	r.publishCollectView(st, lastErr, statsErr)
+	r.evaluateSurge(ctx, st)
 }
 
 func (r *Runner) runSwitch(parent context.Context) {
@@ -475,7 +492,7 @@ func (r *Runner) runSwitch(parent context.Context) {
 }
 
 func (r *Runner) loadEstimateState(ctx context.Context, now time.Time) (estimateState, error) {
-	intervals, err := r.store.NetRateIntervals(ctx, now.Add(-24*time.Hour))
+	intervals, err := r.store.NetRateIntervals(ctx, now.Add(-estimateLookback))
 	if err != nil {
 		return estimateState{}, err
 	}
@@ -483,12 +500,13 @@ func (r *Runner) loadEstimateState(ctx context.Context, now time.Time) (estimate
 	r.mu.RLock()
 	networkRatio := r.networkRatio
 	r.mu.RUnlock()
-	cands, samples := Estimate(EstimateInput{
+	input := EstimateInput{
 		Intervals: intervals, Now: now, Window: r.cfg.WindowSamples, LongWindow: longWindow,
 		Prices: r.priceMap(), FallbackModel: r.cfg.FallbackModel, Downloaded: downloaded,
 		MinProviders: r.cfg.MinProviders, TierScope: len(r.cfg.ChipTiers) > 0,
 		OwnRatios: r.ownRatios(ctx, now), NetworkRatio: networkRatio,
-	})
+	}
+	cands, samples := Estimate(input)
 	rec := Recommend(cands, samples, r.cfg.WindowSamples, r.cfg.NearZeroMicroUSDPerHour, r.cfg.FallbackModel)
 	current, currentOK := r.readCurrentModel(ctx, now)
 	autoSwitch, autoSince, lastSwitchAt, backoffUntil, _ := r.settings.Snapshot()
@@ -497,6 +515,7 @@ func (r *Runner) loadEstimateState(ctx context.Context, now time.Time) (estimate
 		downloaded: downloaded, modelsUnavailable: modelsUnavailable,
 		controlBusy: r.control != nil && r.control.Busy(),
 		autoSwitch:  autoSwitch, autoSince: autoSince, lastSwitchAt: lastSwitchAt, backoffUntil: backoffUntil,
+		input: input,
 	}, nil
 }
 
@@ -515,7 +534,8 @@ func (r *Runner) applyEstimateViewLocked(st estimateState) {
 	r.view.AutoSwitch = st.autoSwitch
 	r.view.AutoSwitchSince = formatTimePtr(st.autoSince)
 	r.view.WindowSamples = r.cfg.WindowSamples
-	r.view.IntervalMinutes = r.cfg.IntervalMinutes
+	r.view.IntervalSeconds = r.cfg.IntervalSeconds
+	r.view.IntervalMinutes = legacyIntervalMinutes(r.cfg.IntervalSeconds)
 	r.view.LongWindowMinutes = int(longWindow / time.Minute)
 	r.view.SwitchAdvantageRatio = r.cfg.SwitchAdvantageRatio
 	r.view.ChipTiers = append([]string{}, r.cfg.ChipTiers...)
@@ -585,7 +605,7 @@ func (r *Runner) persistSnapshot(ctx context.Context, snap Snapshot, now time.Ti
 			intervals = nil
 		}
 	}
-	return r.store.SaveNetRateRound(ctx, snap, intervals, now.Add(-7*24*time.Hour))
+	return r.store.SaveNetRateRound(ctx, snap, intervals, now.Add(-intervalRetention))
 }
 
 func (r *Runner) downloadedModels(ctx context.Context) (map[string]bool, bool) {

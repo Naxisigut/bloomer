@@ -22,7 +22,7 @@ export function formatUsdPerHourMicro(microStr) {
   return `${negative ? '−' : ''}$${trimmed}/h`;
 }
 
-export const NETWORK_RATES_REFRESH_MS = 2 * 60_000;
+export const NETWORK_RATES_REFRESH_MS = 30_000;
 
 export function formatRefreshCountdown(remainingMs) {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -137,7 +137,15 @@ function formatRelative(ratio) {
 
 function windowLabel(minutes) {
   if (!(minutes > 0)) return '';
-  return minutes % 60 === 0 ? `近 ${minutes / 60} 小时` : `近 ${minutes} 分钟`;
+  if (minutes % 60 === 0) return `近 ${minutes / 60} 小时`;
+  return `近 ${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} 分钟`;
+}
+
+// Agents before interval_seconds only report whole minutes.
+export function networkIntervalSeconds(rates) {
+  if (Number.isInteger(rates?.interval_seconds) && rates.interval_seconds > 0) return rates.interval_seconds;
+  if (Number.isInteger(rates?.interval_minutes) && rates.interval_minutes > 0) return rates.interval_minutes * 60;
+  return 0;
 }
 
 export function candidateTableOptions(rates, scope) {
@@ -145,7 +153,7 @@ export function candidateTableOptions(rates, scope) {
   const options = {
     currentModel: rates?.current_model ?? null,
     advantageRatio: Number.isFinite(rates?.switch_advantage_ratio) ? rates.switch_advantage_ratio : 0.2,
-    shortLabel: windowLabel((rates?.window_samples || 0) * (rates?.interval_minutes || 0)) || '近 10 分钟',
+    shortLabel: windowLabel((rates?.window_samples || 0) * networkIntervalSeconds(rates) / 60) || '近 10 分钟',
     minProviders: Number.isInteger(rates?.min_providers) ? rates.min_providers : 3,
   };
   if (scope === 'all' || scope === 'tier') {

@@ -152,7 +152,7 @@
           <div id="devices-sticky-sentinel" aria-hidden="true"></div>
           <div class="devices-sticky">
           <div class="device-tabs-bar"><div class="device-tabs" id="device-tabs" role="tablist" aria-label="设备详情">
-            <button type="button" role="tab" id="device-tab-state" data-device-tab="state" aria-controls="device-state-panel">运行状态</button><button type="button" role="tab" id="device-tab-control" data-device-tab="control" aria-controls="control-panel">远程操作</button>
+            <button type="button" role="tab" id="device-tab-state" data-device-tab="state" aria-controls="device-state-panel">运行状态</button><button type="button" role="tab" id="device-tab-control" data-device-tab="control" aria-controls="control-panel">远程操作</button><button type="button" role="tab" id="device-tab-surge" data-device-tab="surge" aria-controls="surge-panel">高价潮</button>
           </div></div>
           <div class="panel device-tabs-panel">
           <div class="device-tab-pane device-state-panel" id="device-state-panel" role="tabpanel" aria-labelledby="device-tab-state"><p id="device-state-message" class="state-message" role="status" hidden>正在读取设备状态…</p><div id="device-state-details" class="device-state-sections"></div></div>
@@ -169,6 +169,25 @@
               </div>
               <h3>最近操作<small class="record-limit-hint">最近 5 条</small></h3><div id="control-jobs" aria-live="polite"></div>
               <button id="control-retry" type="button" class="button button-white" hidden>核对结果并重试提交</button>
+            </div>
+          </div>
+          <div class="device-tab-pane surge-panel" id="surge-panel" role="tabpanel" aria-labelledby="device-tab-surge" hidden>
+            <div class="panel-heading control-panel-heading"><div class="control-toggles"><label class="network-rates-toggle" for="surge-enabled"><input id="surge-enabled" type="checkbox"><span class="switch-track" aria-hidden="true"></span>高价潮 Bark 提醒</label></div><button id="surge-refresh" type="button" class="button button-white">刷新</button></div>
+            <div class="control-content">
+              <p class="control-note">非常态驻守模型的同档平均收益持续高于本机常态收益，并达到设定时长时，推送一次 Bark 提醒；同一波高价潮不重复提醒，结束后再次出现会重新提醒。</p>
+              <p id="surge-message" class="state-message" role="status" hidden></p>
+              <div class="surge-summary">
+                <div class="health-item"><span>本机常态收益</span><strong id="surge-baseline">—</strong><small id="surge-baseline-note"></small></div>
+                <div class="health-item"><span>判断口径</span><strong id="surge-window">—</strong></div>
+                <div class="health-item"><span>最近判断</span><strong id="surge-evaluated">尚未判断</strong></div>
+              </div>
+              <form id="surge-form" class="control-model-grid">
+                <div class="control-block"><label for="surge-duration">持续时间（分钟）</label><input id="surge-duration" type="number" min="1" max="240" step="1" inputmode="numeric" required><p>高价潮需连续保持这么久才提醒，范围 1～240 分钟。</p></div>
+                <div class="control-block"><div class="control-block-heading"><label id="surge-resident-label">常态驻守模型</label></div><div id="surge-resident-models" class="surge-model-choices" role="group" aria-labelledby="surge-resident-label"></div><p>勾选的模型不参与高价潮判断。</p></div>
+                <div class="control-lifecycle surge-actions"><button id="surge-save" type="submit" class="button button-dark" disabled>保存设置</button><button id="surge-reset" type="button" class="button button-white" disabled>放弃修改</button></div>
+              </form>
+              <h3>同档模型收益</h3>
+              <div class="table-scroll"><table><thead><tr><th>模型</th><th>同档平均收益</th><th>同档台数</th><th>相对常态</th><th>状态</th></tr></thead><tbody id="surge-models-body"><tr><td colspan="5"><div class="empty-state">等待读取</div></td></tr></tbody></table></div>
             </div>
           </div>
           </div>

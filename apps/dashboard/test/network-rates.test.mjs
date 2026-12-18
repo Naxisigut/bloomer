@@ -91,6 +91,8 @@ test('candidate table shows short-window columns, provider counts, combined pric
   const options = candidateTableOptions(rates);
   assert.equal(options.shortLabel, '近 10 分钟');
   assert.equal(options.longLabel, undefined);
+  assert.equal(candidateTableOptions({ ...rates, interval_seconds: 30, interval_minutes: 1, window_samples: 20 }).shortLabel, '近 10 分钟');
+  assert.equal(candidateTableOptions({ ...rates, interval_seconds: 30, interval_minutes: 1, window_samples: 5 }).shortLabel, '近 2.5 分钟');
   const html = renderCandidatesTable(rates.candidates, String, options);
   assert.match(html, /同档数\/全组数/);
   assert.match(html, />4\/9</);
@@ -468,8 +470,9 @@ test('token trend rejects old points payload and draws escaped multi-series curv
   assert.ok(peak.y < figure.series[0].coords[0].y && peak.y < figure.series[0].coords[2].y);
 });
 
-test('network refresh countdown is two minutes and joins the same device', () => {
-  assert.equal(NETWORK_RATES_REFRESH_MS, 120_000);
+test('network refresh countdown is thirty seconds and joins the same device', () => {
+  assert.equal(NETWORK_RATES_REFRESH_MS, 30_000);
+  assert.equal(formatRefreshCountdown(30_000), '0:30');
   assert.equal(formatRefreshCountdown(120_000), '2:00');
   assert.equal(formatRefreshCountdown(61_000), '1:01');
   assert.equal(formatRefreshCountdown(0), '0:00');

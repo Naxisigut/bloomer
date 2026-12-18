@@ -1797,6 +1797,56 @@ tbody tr.reward-row td {
   margin: 4px 0 16px
 }
 
+.surge-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px
+}
+
+.surge-summary .health-item small {
+  color: var(--muted);
+  font-size: 12px
+}
+
+.surge-actions {
+  grid-column: 1 / -1;
+  margin: 0
+}
+
+#surge-duration {
+  width: 100%
+}
+
+.surge-model-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.surge-model-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer
+}
+
+.surge-model-choice:has(input:disabled) {
+  cursor: default;
+  opacity: .6
+}
+
+.surge-model-note {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px
+}
+
 .control-block {
   min-width: 0;
   padding: 18px;
