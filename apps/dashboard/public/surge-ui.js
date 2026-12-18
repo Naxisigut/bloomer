@@ -12,7 +12,7 @@ const time = value => value === null || (typeof value === 'string' && Number.isF
 const modelID = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(value) && !/(^|\/)\.\.?(\/|$)/.test(value);
 
 const reasons = {
-  tier_unavailable: '设备端未配置同档（chip_tiers 为空），无法计算同档平均收益。',
+  tier_unavailable: '设备端未配置同档（tier_chips 为空），无法计算同档平均收益。',
   insufficient_samples: '全网数据样本还不够，最近 2 分钟的同档估算尚未就绪。',
   stale_data: '全网数据已过期，Agent 可能暂时拉不到统计，恢复后重新计时。',
   baseline_unavailable: '尚未识别本机身份，无法计算本机常态收益。设备产生收益后会自动恢复。',
@@ -26,7 +26,7 @@ export function validateSurgeAlertResponse(body) {
   if (!object(body) || typeof body.available !== 'boolean' || typeof body.enabled !== 'boolean' || typeof body.bark_enabled !== 'boolean'
     || !Number.isInteger(body.duration_minutes) || !Array.isArray(body.resident_models) || !body.resident_models.every(modelID)
     || !Number.isInteger(body.window_minutes) || !Number.isInteger(body.min_providers) || !Number.isInteger(body.baseline_hours)
-    || !Array.isArray(body.chip_tiers) || !body.chip_tiers.every(tier => typeof tier === 'string')
+    || !Array.isArray(body.tier_chips) || !body.tier_chips.every(chip => typeof chip === 'string')
     || !(body.baseline_usd_per_hour_micro === null || micro(body.baseline_usd_per_hour_micro))
     || !time(body.evaluated_at) || !(body.blocked_reason === null || typeof body.blocked_reason === 'string')
     || !Array.isArray(body.models) || !body.models.every(row)) throw new Error('invalid');
@@ -121,7 +121,7 @@ export function createSurgeUI({ query, submit, selectedDevice, currentView, curr
     const baseline = status?.baseline_usd_per_hour_micro;
     $('#surge-baseline').textContent = baseline == null ? '—' : formatUsdPerHourMicro(baseline);
     $('#surge-baseline-note').textContent = status ? `本机近 ${status.baseline_hours} 小时任务实收 ÷ ${status.baseline_hours}，不含基础奖励` : '';
-    $('#surge-window').textContent = status ? `同档 ${status.chip_tiers.length ? status.chip_tiers.join('/') : '—'} · 近 ${status.window_minutes} 分钟 · 至少 ${status.min_providers} 台` : '—';
+    $('#surge-window').textContent = status ? `同档 ${status.tier_chips.length ? status.tier_chips.join('/') : '—'} · 近 ${status.window_minutes} 分钟 · 至少 ${status.min_providers} 台` : '—';
     $('#surge-evaluated').textContent = status?.evaluated_at ? dateTime(status.evaluated_at) : '尚未判断';
     const note = demo ? '演示设备不会推送高价潮。'
       : unsupported ? '当前设备 Agent 不支持高价潮提醒，请升级 Agent。'

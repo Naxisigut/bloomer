@@ -23,8 +23,8 @@ function mockNetworkRates(autoSwitch) {
     ],
     switch: { next_eligible_at: new Date(+now + 20 * 60_000).toISOString(), blocked_reason: autoSwitch ? 'warming_up' : 'auto_switch_off', backoff_until: null },
     last_error: null,
-    chip_tiers: ['Pro'],
-    memory_gb: 64,
+    cohort_chips: ['M5 Ultra', 'M5 Max', 'M5 Pro', 'M3 Ultra'],
+    tier_chips: ['M5 Pro', 'M3 Ultra'],
     min_providers: 3,
   };
 }

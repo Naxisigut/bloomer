@@ -10,6 +10,7 @@ const status = () => demoQuery('surge-alert', new URLSearchParams(), new Date('2
 test('surge status validation accepts the agent shape and rejects malformed rows', () => {
   const body = status();
   assert.equal(validateSurgeAlertResponse(body), body);
+  assert.deepEqual(body.tier_chips, ['M5 Pro', 'M3 Ultra']);
   assert.throws(() => validateSurgeAlertResponse({ ...body, enabled: 'yes' }));
   assert.throws(() => validateSurgeAlertResponse({ ...body, baseline_usd_per_hour_micro: 12 }));
   assert.throws(() => validateSurgeAlertResponse({ ...body, models: [{ ...body.models[0], usd_per_hour_micro: '1.5' }] }));

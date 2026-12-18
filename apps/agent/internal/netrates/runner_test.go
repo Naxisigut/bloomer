@@ -368,7 +368,7 @@ func TestRunnerTierCohortAndPromptRatios(t *testing.T) {
 	snaps := buildSnapSeries(base, 7, "model-m1")
 	for i := range snaps {
 		for j := range snaps[i].Providers {
-			snaps[i].Providers[j].Tier = "Pro"
+			snaps[i].Providers[j].Chip = "M5 Pro"
 		}
 		extra := providers(i, "model-m2", 3)
 		snaps[i].Providers = append(snaps[i].Providers, extra...)
@@ -387,7 +387,7 @@ func TestRunnerTierCohortAndPromptRatios(t *testing.T) {
 		}
 	}
 	st := r.Status()
-	if st.LongWindowMinutes != 60 || len(st.ChipTiers) != 1 || st.ChipTiers[0] != "Pro" || st.SwitchAdvantageRatio != 0.2 || st.MemoryGB != 64 || st.MinProviders != 3 {
+	if st.LongWindowMinutes != 60 || len(st.CohortChips) != 4 || st.CohortChips[0] != "M5 Ultra" || len(st.TierChips) != 2 || st.TierChips[0] != "M5 Pro" || st.SwitchAdvantageRatio != 0.2 || st.MinProviders != 3 {
 		t.Fatalf("status meta: %+v", st)
 	}
 	got := map[string]CandidateView{}

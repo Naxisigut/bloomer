@@ -2,17 +2,16 @@ package netrates
 
 import "time"
 
-// ScopeTier marks intervals aggregated from providers whose chip tier matches the configured
-// tiers. An empty scope means the whole family+memory cohort.
+// ScopeTier marks intervals aggregated from providers whose chip id matches the configured
+// tier chips. An empty scope means the whole chip-id cohort.
 const ScopeTier = "tier"
 
 type Cohort struct {
-	ChipFamilies []string
-	MemoryGB     int
+	Chips []string
 }
 
 type ProviderSnap struct {
-	ID, Model, Tier  string
+	ID, Model, Chip  string
 	Requests, Tokens int64
 }
 
@@ -71,15 +70,15 @@ type Candidate struct {
 	RatioSource            string
 	Cohort                 string
 	Insufficient           bool
-	// WatchOnly is true for models included outside the machine's own memory/tier
+	// WatchOnly is true for models included outside the machine's own chip-id
 	// cohort (currently Qwen4). They are shown for reference and never recommended.
 	WatchOnly bool
-	// TierAvgProviders is the same-tier average; nil when chip_tiers is empty.
+	// TierAvgProviders is the same-tier average; nil when tier_chips is empty.
 	TierAvgProviders *float64
 	AllAvgProviders  float64
 	// All and Tier are the short-window figures for every model, so the dashboard can
 	// show one cohort at a time instead of mixing per-model fallbacks. Tier is nil
-	// when chip_tiers is empty. Auto-switch still uses the top-level fields.
+	// when tier_chips is empty. Auto-switch still uses the top-level fields.
 	All  *WindowStats
 	Tier *WindowStats
 }

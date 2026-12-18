@@ -130,16 +130,16 @@ func TestDiffZeroDeltasAndNegativeSkip(t *testing.T) {
 func TestDiffTierScopeBusyAndMax(t *testing.T) {
 	base := time.Date(2026, 10, 22, 10, 0, 0, 0, time.UTC)
 	prev := Snapshot{At: base, Providers: []ProviderSnap{
-		{ID: "p1", Model: "m", Tier: "Pro", Tokens: 100},
-		{ID: "p2", Model: "m", Tier: "Pro", Tokens: 100},
-		{ID: "p3", Model: "m", Tier: "Max", Tokens: 100},
+		{ID: "p1", Model: "m", Chip: "M5 Pro", Tokens: 100},
+		{ID: "p2", Model: "m", Chip: "M5 Pro", Tokens: 100},
+		{ID: "p3", Model: "m", Chip: "M5 Max", Tokens: 100},
 	}}
 	next := Snapshot{At: base.Add(5 * time.Minute), Providers: []ProviderSnap{
-		{ID: "p1", Model: "m", Tier: "Pro", Tokens: 400},
-		{ID: "p2", Model: "m", Tier: "Pro", Tokens: 100},
-		{ID: "p3", Model: "m", Tier: "Max", Tokens: 1100},
+		{ID: "p1", Model: "m", Chip: "M5 Pro", Tokens: 400},
+		{ID: "p2", Model: "m", Chip: "M5 Pro", Tokens: 100},
+		{ID: "p3", Model: "m", Chip: "M5 Max", Tokens: 1100},
 	}}
-	ivs, ok := Diff(prev, next, 5*time.Minute, []string{"Pro"})
+	ivs, ok := Diff(prev, next, 5*time.Minute, []string{"M5 Pro"})
 	if !ok || len(ivs) != 2 || ivs[0].Scope != "" || ivs[1].Scope != ScopeTier {
 		t.Fatalf("scopes: %+v", ivs)
 	}
@@ -155,14 +155,14 @@ func TestDiffTierScopeBusyAndMax(t *testing.T) {
 func TestDiffWatchModelCountsInTier(t *testing.T) {
 	base := time.Date(2026, 10, 22, 10, 0, 0, 0, time.UTC)
 	prev := Snapshot{At: base, Providers: []ProviderSnap{
-		{ID: "p1", Model: "qwen4-35b-a3b", Tier: "Max", Tokens: 100},
-		{ID: "p2", Model: "other", Tier: "Max", Tokens: 100},
+		{ID: "p1", Model: "qwen4-35b-a3b", Chip: "M5 Max", Tokens: 100},
+		{ID: "p2", Model: "other", Chip: "M5 Max", Tokens: 100},
 	}}
 	next := Snapshot{At: base.Add(5 * time.Minute), Providers: []ProviderSnap{
-		{ID: "p1", Model: "qwen4-35b-a3b", Tier: "Max", Tokens: 400},
-		{ID: "p2", Model: "other", Tier: "Max", Tokens: 400},
+		{ID: "p1", Model: "qwen4-35b-a3b", Chip: "M5 Max", Tokens: 400},
+		{ID: "p2", Model: "other", Chip: "M5 Max", Tokens: 400},
 	}}
-	ivs, ok := Diff(prev, next, 5*time.Minute, []string{"Pro"})
+	ivs, ok := Diff(prev, next, 5*time.Minute, []string{"M5 Pro"})
 	if !ok {
 		t.Fatal("diff")
 	}

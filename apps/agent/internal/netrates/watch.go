@@ -2,11 +2,11 @@ package netrates
 
 import "strings"
 
-// isWatchModel reports models that should appear in network stats even when they
-// only run on machines outside the configured memory and chip-tier cohort.
-// Qwen4 currently needs 96GB+ Max/Ultra, so a 64GB Pro box would otherwise
-// never see it. These models are observation-only: they are not recommended
-// and must not be auto-switched onto this machine.
+// isWatchModel reports models that should appear in the same-tier cohort even when
+// they only run on machines outside the configured chip-tier set.
+// Qwen4 currently needs Max/Ultra, so a Pro box would otherwise never see it.
+// These models are observation-only: they are not recommended and must not be
+// auto-switched onto this machine.
 func isWatchModel(model string) bool {
 	return isQwen4(model)
 }

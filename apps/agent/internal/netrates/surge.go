@@ -162,7 +162,7 @@ type SurgeView struct {
 	BarkEnabled             bool             `json:"bark_enabled"`
 	WindowMinutes           int              `json:"window_minutes"`
 	MinProviders            int              `json:"min_providers"`
-	ChipTiers               []string         `json:"chip_tiers"`
+	TierChips               []string         `json:"tier_chips"`
 	BaselineHours           int              `json:"baseline_hours"`
 	BaselineUSDPerHourMicro *string          `json:"baseline_usd_per_hour_micro"`
 	EvaluatedAt             *string          `json:"evaluated_at"`
@@ -176,7 +176,7 @@ func UnavailableSurgeView() SurgeView {
 	return SurgeView{
 		DurationMinutes: cfg.DurationMinutes, ResidentModels: cfg.ResidentModels,
 		WindowMinutes: int(surgeWindow / time.Minute), MinProviders: surgeMinProviders,
-		ChipTiers: []string{}, BaselineHours: int(baselineLookback / time.Hour), Models: []SurgeModelView{},
+		TierChips: []string{}, BaselineHours: int(baselineLookback / time.Hour), Models: []SurgeModelView{},
 	}
 }
 
@@ -204,7 +204,7 @@ func (r *Runner) WithSurge(settings *SurgeSettings, notify SurgeNotifier, barkEn
 	view.Available = true
 	view.Enabled, view.DurationMinutes, view.ResidentModels = cfg.Enabled, cfg.DurationMinutes, cfg.ResidentModels
 	view.BarkEnabled = barkEnabled
-	view.ChipTiers = append([]string{}, r.cfg.ChipTiers...)
+	view.TierChips = append([]string{}, r.cfg.TierChips...)
 	r.surge = &surgeState{settings: settings, notify: notify, bark: barkEnabled, earnings: earnings, episodes: map[string]*surgeEpisode{}, view: view}
 	return r
 }
@@ -290,7 +290,7 @@ func (r *Runner) evaluateSurge(ctx context.Context, st estimateState) {
 
 	var cands []Candidate
 	samples := 0
-	tierScope := len(r.cfg.ChipTiers) > 0
+	tierScope := len(r.cfg.TierChips) > 0
 	if tierScope {
 		in := st.input
 		in.Window = window
@@ -404,7 +404,7 @@ func (r *Runner) evaluateSurge(ctx context.Context, st estimateState) {
 		return rows[i].Model < rows[j].Model
 	})
 	s.view.Enabled, s.view.DurationMinutes, s.view.ResidentModels = cfg.Enabled, cfg.DurationMinutes, cfg.ResidentModels
-	s.view.ChipTiers = append([]string{}, r.cfg.ChipTiers...)
+	s.view.TierChips = append([]string{}, r.cfg.TierChips...)
 	s.view.BaselineUSDPerHourMicro = nil
 	if baseline != nil {
 		v := strconv.FormatInt(*baseline, 10)
@@ -441,7 +441,7 @@ func usdText(micro int64) string {
 func cloneSurgeView(v SurgeView) SurgeView {
 	cp := v
 	cp.ResidentModels = append([]string{}, v.ResidentModels...)
-	cp.ChipTiers = append([]string{}, v.ChipTiers...)
+	cp.TierChips = append([]string{}, v.TierChips...)
 	cp.Models = append([]SurgeModelView{}, v.Models...)
 	return cp
 }

@@ -119,6 +119,6 @@ func disabledNetworkRates() netrates.StatusView {
 		Enabled: false, AutoSwitch: false, AutoSwitchSince: nil, WindowSamples: 5, Samples: 0, IntervalMinutes: 0,
 		UpdatedAt: nil, SnapshotAt: nil, CurrentModel: nil, Recommendation: nil,
 		Candidates: []netrates.CandidateView{}, Switch: netrates.SwitchGateView{}, LastError: nil,
-		ChipTiers: []string{}, MinProviders: 0,
+		CohortChips: []string{}, TierChips: []string{}, MinProviders: 0,
 	}
 }

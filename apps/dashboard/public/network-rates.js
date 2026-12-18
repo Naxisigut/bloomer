@@ -69,6 +69,8 @@ export function validateNetworkRatesResponse(body) {
   if (object(body) && (!(absent(body.long_window_minutes) || Number.isInteger(body.long_window_minutes))
     || !(absent(body.switch_advantage_ratio) || Number.isFinite(body.switch_advantage_ratio))
     || !(absent(body.chip_tiers) || (Array.isArray(body.chip_tiers) && body.chip_tiers.every(tier => typeof tier === 'string')))
+    || !(absent(body.tier_chips) || (Array.isArray(body.tier_chips) && body.tier_chips.every(chip => typeof chip === 'string')))
+    || !(absent(body.cohort_chips) || (Array.isArray(body.cohort_chips) && body.cohort_chips.every(chip => typeof chip === 'string')))
     || !(absent(body.memory_gb) || Number.isInteger(body.memory_gb))
     || !(absent(body.min_providers) || Number.isInteger(body.min_providers)))) {
     throw new Error('invalid');
@@ -148,8 +150,13 @@ export function networkIntervalSeconds(rates) {
   return 0;
 }
 
+export function networkTierChips(rates) {
+  if (Array.isArray(rates?.tier_chips)) return rates.tier_chips;
+  if (Array.isArray(rates?.chip_tiers)) return rates.chip_tiers;
+}
+
 export function candidateTableOptions(rates, scope) {
-  const chipTiers = Array.isArray(rates?.chip_tiers) ? rates.chip_tiers : [];
+  const chipTiers = networkTierChips(rates) || [];
   const options = {
     currentModel: rates?.current_model ?? null,
     advantageRatio: Number.isFinite(rates?.switch_advantage_ratio) ? rates.switch_advantage_ratio : 0.2,
@@ -186,12 +193,14 @@ export function storedNetworkMetric() {
 }
 
 export function resolveNetworkScope(preferred, rates) {
-  if (Array.isArray(rates?.chip_tiers) && rates.chip_tiers.length === 0) return 'all';
+  const chips = networkTierChips(rates);
+  if (Array.isArray(chips) && chips.length === 0) return 'all';
   return preferred === 'all' ? 'all' : 'tier';
 }
 
 export function networkScopeToggleAvailable(rates, trend) {
-  if (!Array.isArray(rates?.chip_tiers) || !rates.chip_tiers.length) return false;
+  const chips = networkTierChips(rates);
+  if (!Array.isArray(chips) || !chips.length) return false;
   if ((rates.candidates || []).some(candidate => object(candidate.all) || object(candidate.tier))) return true;
   return Boolean(trend && (Array.isArray(trend.all) || Array.isArray(trend.tier)));
 }
@@ -299,7 +308,7 @@ export function renderCandidatesTable(candidates, escape, options = {}) {
     const muted = candidateRowClass(candidate);
     const isCurrent = candidate.model === currentModel;
     const tags = (isCurrent ? ' <span class="network-rates-tag">当前</span>' : '')
-      + (isWatchModel(candidate) ? ' <span class="network-rates-tag" title="数据来自更大内存的 Max/Ultra 机器，本机无法运行">非本机配置</span>' : '')
+      + (isWatchModel(candidate) ? ' <span class="network-rates-tag" title="数据来自 Max/Ultra 机器，本机无法运行">非本机配置</span>' : '')
       + (candidate.downloaded ? '' : ' <span class="network-rates-tag">未下载</span>');
     const note = priceNote(candidate);
     const allProviders = Number.isFinite(candidate.all_avg_providers) ? candidate.all_avg_providers : candidate.avg_providers;
@@ -773,7 +782,7 @@ export function createNetworkRatesUI({ query, selectedDevice, escape, switcher =
     const available = !unsupported && networkScopeToggleAvailable(rates, trend);
     group.hidden = !available;
     const selected = activeScope();
-    const tiers = Array.isArray(rates?.chip_tiers) ? rates.chip_tiers.join('/') : '';
+    const tiers = (networkTierChips(rates) || []).join('/');
     group.querySelectorAll('[data-network-scope]').forEach(button => {
       const on = button.dataset.networkScope === selected;
       button.classList.toggle('selected', on);

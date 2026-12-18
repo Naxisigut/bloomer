@@ -112,9 +112,9 @@ func decodeStats(r io.Reader, cohort Cohort) (Snapshot, error) {
 	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
 		return Snapshot{}, errors.New("expected object")
 	}
-	families := map[string]bool{}
-	for _, f := range cohort.ChipFamilies {
-		families[f] = true
+	chips := map[string]bool{}
+	for _, c := range cohort.Chips {
+		chips[c] = true
 	}
 	var snap Snapshot
 	for dec.More() {
@@ -134,7 +134,7 @@ func decodeStats(r io.Reader, cohort Cohort) (Snapshot, error) {
 			}
 			snap.At = at
 		case "providers":
-			providers, err := decodeProviders(dec, families, cohort.MemoryGB)
+			providers, err := decodeProviders(dec, chips)
 			if err != nil {
 				return Snapshot{}, err
 			}
@@ -205,7 +205,7 @@ func decodeSnapshotAt(dec *json.Decoder) (time.Time, error) {
 	}
 }
 
-func decodeProviders(dec *json.Decoder, families map[string]bool, memoryGB int) ([]ProviderSnap, error) {
+func decodeProviders(dec *json.Decoder, chips map[string]bool) ([]ProviderSnap, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -219,7 +219,6 @@ func decodeProviders(dec *json.Decoder, families map[string]bool, memoryGB int) 
 			ID             string `json:"id"`
 			ChipFamily     string `json:"chip_family"`
 			ChipTier       string `json:"chip_tier"`
-			MemoryGB       int    `json:"memory_gb"`
 			CurrentModel   string `json:"current_model"`
 			RequestsServed int64  `json:"requests_served"`
 			TokensGenerated int64 `json:"tokens_generated"`
@@ -230,14 +229,17 @@ func decodeProviders(dec *json.Decoder, families map[string]bool, memoryGB int) 
 		if row.ID == "" || row.CurrentModel == "" {
 			continue
 		}
-		if !families[row.ChipFamily] {
+		family := strings.TrimSpace(row.ChipFamily)
+		tier := strings.TrimSpace(row.ChipTier)
+		if family == "" || tier == "" {
 			continue
 		}
-		if row.MemoryGB != memoryGB && !isWatchModel(row.CurrentModel) {
+		chip := family + " " + tier
+		if !chips[chip] {
 			continue
 		}
 		out = append(out, ProviderSnap{
-			ID: row.ID, Model: row.CurrentModel, Tier: row.ChipTier,
+			ID: row.ID, Model: row.CurrentModel, Chip: chip,
 			Requests: row.RequestsServed, Tokens: row.TokensGenerated,
 		})
 	}

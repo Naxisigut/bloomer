@@ -85,8 +85,8 @@ function demoNetworkRates(clock) {
     interval_minutes: 2,
     long_window_minutes: 60,
     switch_advantage_ratio: 0.2,
-    chip_tiers: ['Pro'],
-    memory_gb: 64,
+    cohort_chips: ['M5 Ultra', 'M5 Max', 'M5 Pro', 'M3 Ultra'],
+    tier_chips: ['M5 Pro', 'M3 Ultra'],
     min_providers: 3,
   };
 }
@@ -227,7 +227,7 @@ function demoSurgeAlert(clock) {
   const since = new Date(+clock - 6 * 60_000).toISOString();
   return {
     available: true, enabled: false, duration_minutes: 10, resident_models: ['gpt-oss-20b', 'Qwen3.5-9B'], bark_enabled: true,
-    window_minutes: 2, min_providers: 2, chip_tiers: ['Pro'], baseline_hours: 24, baseline_usd_per_hour_micro: '6200',
+    window_minutes: 2, min_providers: 2, tier_chips: ['M5 Pro', 'M3 Ultra'], baseline_hours: 24, baseline_usd_per_hour_micro: '6200',
     evaluated_at: new Date(+clock - 20_000).toISOString(), blocked_reason: null,
     models: [
       { model: 'qwen3.5-35b-a3b', resident: false, downloaded: true, avg_providers: 3.4, usd_per_hour_micro: '41800', above: true, surging_since: since, alerted: false },

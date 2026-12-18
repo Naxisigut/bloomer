@@ -17,10 +17,10 @@ const (
 	RatioNone    = "none"
 )
 
-// Diff aggregates per-provider counter deltas by model. Providers whose chip tier is in tiers
-// are additionally aggregated under ScopeTier. Watch-only models (Qwen4) are counted in
-// ScopeTier even when their machines sit outside those tiers, so 同档 still shows them.
-func Diff(prev, next Snapshot, interval time.Duration, tiers []string) (intervals []Interval, valid bool) {
+// Diff aggregates per-provider counter deltas by model. Providers whose chip id is in
+// tierChips are additionally aggregated under ScopeTier. Watch-only models (Qwen4) are
+// counted in ScopeTier even when their machines sit outside those chips, so 同档 still shows them.
+func Diff(prev, next Snapshot, interval time.Duration, tierChips []string) (intervals []Interval, valid bool) {
 	if !next.At.After(prev.At) {
 		return nil, false
 	}
@@ -36,9 +36,9 @@ func Diff(prev, next Snapshot, interval time.Duration, tiers []string) (interval
 	for _, p := range prev.Providers {
 		prevByID[p.ID] = p
 	}
-	tierSet := make(map[string]bool, len(tiers))
-	for _, tier := range tiers {
-		tierSet[tier] = true
+	tierSet := make(map[string]bool, len(tierChips))
+	for _, chip := range tierChips {
+		tierSet[chip] = true
 	}
 	type key struct{ model, scope string }
 	type agg struct {
@@ -74,7 +74,7 @@ func Diff(prev, next Snapshot, interval time.Duration, tiers []string) (interval
 			continue
 		}
 		add(key{n.Model, ""}, dr, dt)
-		if len(tierSet) > 0 && (tierSet[n.Tier] || isWatchModel(n.Model)) {
+		if len(tierSet) > 0 && (tierSet[n.Chip] || isWatchModel(n.Model)) {
 			add(key{n.Model, ScopeTier}, dr, dt)
 		}
 	}

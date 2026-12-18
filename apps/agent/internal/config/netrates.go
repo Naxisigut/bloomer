@@ -8,7 +8,7 @@ import (
 	"bloomer/agent/internal/control"
 )
 
-var chipFamilyID = regexp.MustCompile(`^[A-Za-z0-9]{1,16}$`)
+var chipID = regexp.MustCompile(`^[A-Za-z0-9]{1,16} [A-Za-z0-9]{1,16}$`)
 
 type NetworkRates struct {
 	Enabled         bool `json:"enabled"`
@@ -21,11 +21,19 @@ type NetworkRates struct {
 	SwitchMinIntervalMinutes int      `json:"switch_min_interval_minutes"`
 	SwitchAdvantageRatio     float64  `json:"switch_advantage_ratio"`
 	FallbackModel            string   `json:"fallback_model"`
-	ChipFamilies             []string `json:"chip_families"`
-	ChipTiers                []string `json:"chip_tiers"`
-	MemoryGB                 int      `json:"memory_gb"`
-	MinProviders             int      `json:"min_providers"`
-	NearZeroMicroUSDPerHour  int64    `json:"near_zero_micro_usd_per_hour"`
+	CohortChips              []string `json:"cohort_chips"`
+	TierChips                []string `json:"tier_chips"`
+	// ChipFamilies is accepted so older configuration files still load; it is ignored
+	// and no longer used as a cohort filter.
+	ChipFamilies []string `json:"chip_families"`
+	// ChipTiers is accepted so older configuration files still load; it is ignored
+	// and no longer used as a same-tier filter.
+	ChipTiers []string `json:"chip_tiers"`
+	// MemoryGB is accepted so older configuration files still load; it is ignored
+	// and no longer used as a cohort filter.
+	MemoryGB                int   `json:"memory_gb"`
+	MinProviders            int   `json:"min_providers"`
+	NearZeroMicroUSDPerHour int64 `json:"near_zero_micro_usd_per_hour"`
 }
 
 func DefaultNetworkRates() NetworkRates {
@@ -37,9 +45,8 @@ func DefaultNetworkRates() NetworkRates {
 		SwitchMinIntervalMinutes: 30,
 		SwitchAdvantageRatio:     0.2,
 		FallbackModel:            "gemma-4-26b-qat-4bit",
-		ChipFamilies:             []string{"M4", "M5", "M6"},
-		ChipTiers:                []string{"Pro"},
-		MemoryGB:                 64,
+		CohortChips:              []string{"M5 Ultra", "M5 Max", "M5 Pro", "M3 Ultra"},
+		TierChips:                []string{"M5 Pro", "M3 Ultra"},
 		MinProviders:             3,
 		NearZeroMicroUSDPerHour:  1000,
 	}
@@ -61,34 +68,23 @@ func (n NetworkRates) Validate() error {
 	if n.SwitchAdvantageRatio < 0 || n.SwitchAdvantageRatio > 10 {
 		return errors.New("network_rates.switch_advantage_ratio must be between 0 and 10")
 	}
-	if len(n.ChipFamilies) < 1 || len(n.ChipFamilies) > 8 {
-		return errors.New("network_rates.chip_families must contain 1 to 8 entries")
+	if err := validateChipIDs("cohort_chips", n.CohortChips, 1, 16); err != nil {
+		return err
 	}
-	seen := map[string]bool{}
-	for _, f := range n.ChipFamilies {
-		if !chipFamilyID.MatchString(f) {
-			return errors.New("network_rates.chip_families entries must be 1 to 16 alphanumeric characters")
-		}
-		if seen[f] {
-			return fmt.Errorf("network_rates.chip_families contains duplicate %q", f)
-		}
-		seen[f] = true
+	if err := validateChipIDs("tier_chips", n.TierChips, 0, 16); err != nil {
+		return err
 	}
-	if len(n.ChipTiers) > 8 {
-		return errors.New("network_rates.chip_tiers must contain at most 8 entries")
+	inCohort := map[string]bool{}
+	for _, chip := range n.CohortChips {
+		inCohort[chip] = true
 	}
-	seenTier := map[string]bool{}
-	for _, tier := range n.ChipTiers {
-		if !chipFamilyID.MatchString(tier) {
-			return errors.New("network_rates.chip_tiers entries must be 1 to 16 alphanumeric characters")
+	for _, chip := range n.TierChips {
+		if !inCohort[chip] {
+			return fmt.Errorf("network_rates.tier_chips entry %q is not in cohort_chips", chip)
 		}
-		if seenTier[tier] {
-			return fmt.Errorf("network_rates.chip_tiers contains duplicate %q", tier)
-		}
-		seenTier[tier] = true
 	}
-	if n.MemoryGB < 1 || n.MemoryGB > 1024 {
-		return errors.New("network_rates.memory_gb must be between 1 and 1024")
+	if n.MemoryGB < 0 || n.MemoryGB > 1024 {
+		return errors.New("network_rates.memory_gb must be between 0 and 1024")
 	}
 	if n.MinProviders < 1 || n.MinProviders > 1000 {
 		return errors.New("network_rates.min_providers must be between 1 and 1000")
@@ -98,6 +94,26 @@ func (n NetworkRates) Validate() error {
 	}
 	if !control.ValidModelID(n.FallbackModel) {
 		return errors.New("network_rates.fallback_model is invalid")
+	}
+	return nil
+}
+
+func validateChipIDs(field string, chips []string, min, max int) error {
+	if len(chips) < min || len(chips) > max {
+		if min <= 0 {
+			return fmt.Errorf("network_rates.%s must contain at most %d entries", field, max)
+		}
+		return fmt.Errorf("network_rates.%s must contain %d to %d entries", field, min, max)
+	}
+	seen := map[string]bool{}
+	for _, chip := range chips {
+		if !chipID.MatchString(chip) {
+			return fmt.Errorf("network_rates.%s entries must be \"<family> <tier>\" with 1 to 16 alphanumeric characters each", field)
+		}
+		if seen[chip] {
+			return fmt.Errorf("network_rates.%s contains duplicate %q", field, chip)
+		}
+		seen[chip] = true
 	}
 	return nil
 }

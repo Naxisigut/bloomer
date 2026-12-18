@@ -1479,19 +1479,22 @@ components:
         switch_advantage_ratio:
           type: number
           description: Minimum gain over the current model's estimate before auto switch moves.
-        chip_tiers:
+        cohort_chips:
           type: array
           items:
             type: string
-          description: Chip tiers (for example Pro) preferred as the same-tier cohort. Empty means the whole cohort.
-        memory_gb:
-          type: integer
+          description: Combined `"<family> <tier>"` chip ids that define the whole cohort (for example `M5 Ultra`). Providers outside this list are dropped.
+        tier_chips:
+          type: array
+          items:
+            type: string
+          description: Combined `"<family> <tier>"` chip ids preferred as the same-tier cohort (for example `M5 Pro`). Empty means the whole cohort. Every entry must also appear in `cohort_chips`.
         min_providers:
           type: integer
           description: Minimum average machines before a model is marked insufficient. Dashboard uses this for both all and tier views.
     SurgeAlertStatus:
       type: object
-      required: [available, enabled, duration_minutes, resident_models, bark_enabled, window_minutes, min_providers, chip_tiers, baseline_hours, baseline_usd_per_hour_micro, evaluated_at, blocked_reason, models]
+      required: [available, enabled, duration_minutes, resident_models, bark_enabled, window_minutes, min_providers, tier_chips, baseline_hours, baseline_usd_per_hour_micro, evaluated_at, blocked_reason, models]
       properties:
         available:
           type: boolean
@@ -1509,10 +1512,11 @@ components:
           type: integer
         min_providers:
           type: integer
-        chip_tiers:
+        tier_chips:
           type: array
           items:
             type: string
+          description: Combined `"<family> <tier>"` chip ids that define the same-tier cohort. Empty disables same-tier estimates.
         baseline_hours:
           type: integer
         baseline_usd_per_hour_micro:
@@ -1581,10 +1585,10 @@ components:
         tier_avg_providers:
           type: number
           nullable: true
-          description: Average same-tier machines in the short window. Null when chip_tiers is empty.
+          description: Average same-tier machines in the short window. Null when tier_chips is empty.
         all_avg_providers:
           type: number
-          description: Average machines in the whole family+memory cohort in the short window.
+          description: Average machines in the whole chip-id cohort in the short window.
         busy_ratio:
           type: number
           nullable: true
@@ -1627,20 +1631,20 @@ components:
         cohort:
           type: string
           enum: [tier, all]
-          description: tier = same chip tier machines; all = whole family+memory cohort (no tier configured or fewer than min_providers same-tier machines).
+          description: tier = same-tier chip ids; all = whole chip-id cohort (no tier configured or fewer than min_providers same-tier machines).
         insufficient:
           type: boolean
         watch_only:
           type: boolean
-          description: True for models shown outside this machine's memory/tier cohort (currently Qwen4). Observation-only; never recommended or auto-switched.
+          description: True for models shown outside this machine's chip-id cohort (currently Qwen4). Observation-only; never recommended or auto-switched.
         all:
           nullable: true
-          description: Short-window figures for the whole family+memory cohort.
+          description: Short-window figures for the whole chip-id cohort.
           allOf:
             - $ref: '#/components/schemas/NetworkRatesCandidateWindow'
         tier:
           nullable: true
-          description: Short-window figures for the same chip tier. Null when chip_tiers is empty.
+          description: Short-window figures for the same-tier chip ids. Null when tier_chips is empty.
           allOf:
             - $ref: '#/components/schemas/NetworkRatesCandidateWindow'
     NetworkRatesCandidateWindow:

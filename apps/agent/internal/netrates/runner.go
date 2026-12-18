@@ -120,8 +120,8 @@ type StatusView struct {
 
 	LongWindowMinutes    int      `json:"long_window_minutes"`
 	SwitchAdvantageRatio float64  `json:"switch_advantage_ratio"`
-	ChipTiers            []string `json:"chip_tiers"`
-	MemoryGB             int      `json:"memory_gb"`
+	CohortChips          []string `json:"cohort_chips"`
+	TierChips            []string `json:"tier_chips"`
 	MinProviders         int      `json:"min_providers"`
 }
 
@@ -212,7 +212,7 @@ func NewRunner(cfg config.NetworkRates, settings *Settings, store netRateStore, 
 		view: StatusView{
 			Enabled: true, WindowSamples: cfg.WindowSamples, IntervalSeconds: cfg.IntervalSeconds, IntervalMinutes: legacyIntervalMinutes(cfg.IntervalSeconds), Candidates: []CandidateView{},
 			LongWindowMinutes: int(longWindow / time.Minute), SwitchAdvantageRatio: cfg.SwitchAdvantageRatio,
-			ChipTiers: append([]string{}, cfg.ChipTiers...), MemoryGB: cfg.MemoryGB, MinProviders: cfg.MinProviders,
+			CohortChips: append([]string{}, cfg.CohortChips...), TierChips: append([]string{}, cfg.TierChips...), MinProviders: cfg.MinProviders,
 		},
 	}
 }
@@ -434,7 +434,7 @@ func (r *Runner) runCollect(parent context.Context) {
 	r.reconcileSwitches(ctx, now)
 
 	var lastErr *string
-	statsSnap, statsErr := r.client.Stats(ctx, Cohort{ChipFamilies: r.cfg.ChipFamilies, MemoryGB: r.cfg.MemoryGB})
+	statsSnap, statsErr := r.client.Stats(ctx, Cohort{Chips: r.cfg.CohortChips})
 	if statsErr != nil {
 		code := "stats_unavailable"
 		lastErr = &code
@@ -503,7 +503,7 @@ func (r *Runner) loadEstimateState(ctx context.Context, now time.Time) (estimate
 	input := EstimateInput{
 		Intervals: intervals, Now: now, Window: r.cfg.WindowSamples, LongWindow: longWindow,
 		Prices: r.priceMap(), FallbackModel: r.cfg.FallbackModel, Downloaded: downloaded,
-		MinProviders: r.cfg.MinProviders, TierScope: len(r.cfg.ChipTiers) > 0,
+		MinProviders: r.cfg.MinProviders, TierScope: len(r.cfg.TierChips) > 0,
 		OwnRatios: r.ownRatios(ctx, now), NetworkRatio: networkRatio,
 	}
 	cands, samples := Estimate(input)
@@ -538,8 +538,8 @@ func (r *Runner) applyEstimateViewLocked(st estimateState) {
 	r.view.IntervalMinutes = legacyIntervalMinutes(r.cfg.IntervalSeconds)
 	r.view.LongWindowMinutes = int(longWindow / time.Minute)
 	r.view.SwitchAdvantageRatio = r.cfg.SwitchAdvantageRatio
-	r.view.ChipTiers = append([]string{}, r.cfg.ChipTiers...)
-	r.view.MemoryGB = r.cfg.MemoryGB
+	r.view.CohortChips = append([]string{}, r.cfg.CohortChips...)
+	r.view.TierChips = append([]string{}, r.cfg.TierChips...)
 	r.view.MinProviders = r.cfg.MinProviders
 	r.view.Samples = st.samples
 	r.view.UpdatedAt = formatTime(st.now)
@@ -600,7 +600,7 @@ func (r *Runner) persistSnapshot(ctx context.Context, snap Snapshot, now time.Ti
 	var intervals []Interval
 	valid := false
 	if ok {
-		intervals, valid = Diff(prev, snap, r.interval, r.cfg.ChipTiers)
+		intervals, valid = Diff(prev, snap, r.interval, r.cfg.TierChips)
 		if !valid {
 			intervals = nil
 		}
@@ -1039,7 +1039,8 @@ func optionalString(v string, ok bool) *string {
 func cloneStatus(v StatusView) StatusView {
 	cp := v
 	cp.Candidates = append([]CandidateView{}, v.Candidates...)
-	cp.ChipTiers = append([]string{}, v.ChipTiers...)
+	cp.CohortChips = append([]string{}, v.CohortChips...)
+	cp.TierChips = append([]string{}, v.TierChips...)
 	if v.Recommendation != nil {
 		rec := *v.Recommendation
 		cp.Recommendation = &rec
