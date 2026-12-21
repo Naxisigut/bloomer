@@ -46,7 +46,7 @@ func DefaultNetworkRates() NetworkRates {
 		SwitchAdvantageRatio:     0.2,
 		FallbackModel:            "gemma-4-26b-qat-4bit",
 		CohortChips:              []string{"M5 Ultra", "M5 Max", "M5 Pro", "M3 Ultra"},
-		TierChips:                []string{"M5 Pro", "M3 Ultra"},
+		TierChips:                []string{"M5 Pro"},
 		MinProviders:             3,
 		NearZeroMicroUSDPerHour:  1000,
 	}

@@ -387,7 +387,7 @@ func TestRunnerTierCohortAndPromptRatios(t *testing.T) {
 		}
 	}
 	st := r.Status()
-	if st.LongWindowMinutes != 60 || len(st.CohortChips) != 4 || st.CohortChips[0] != "M5 Ultra" || len(st.TierChips) != 2 || st.TierChips[0] != "M5 Pro" || st.SwitchAdvantageRatio != 0.2 || st.MinProviders != 3 {
+	if st.LongWindowMinutes != 60 || len(st.CohortChips) != 4 || st.CohortChips[0] != "M5 Ultra" || len(st.TierChips) != 1 || st.TierChips[0] != "M5 Pro" || st.SwitchAdvantageRatio != 0.2 || st.MinProviders != 3 {
 		t.Fatalf("status meta: %+v", st)
 	}
 	got := map[string]CandidateView{}

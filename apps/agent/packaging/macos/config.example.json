@@ -21,7 +21,7 @@
     "switch_advantage_ratio": 0.2,
     "fallback_model": "gemma-4-26b-qat-4bit",
     "cohort_chips": ["M5 Ultra", "M5 Max", "M5 Pro", "M3 Ultra"],
-    "tier_chips": ["M5 Pro", "M3 Ultra"],
+    "tier_chips": ["M5 Pro"],
     "min_providers": 3,
     "near_zero_micro_usd_per_hour": 1000
   },

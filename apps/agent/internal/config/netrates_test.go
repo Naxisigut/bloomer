@@ -16,7 +16,7 @@ func TestDefaultNetworkRates(t *testing.T) {
 	if len(n.CohortChips) != 4 || n.CohortChips[0] != "M5 Ultra" || n.CohortChips[3] != "M3 Ultra" {
 		t.Fatal(n.CohortChips)
 	}
-	if len(n.TierChips) != 2 || n.TierChips[0] != "M5 Pro" || n.TierChips[1] != "M3 Ultra" {
+	if len(n.TierChips) != 1 || n.TierChips[0] != "M5 Pro" {
 		t.Fatal(n.TierChips)
 	}
 	if n.ChipFamilies != nil || n.ChipTiers != nil {
@@ -62,7 +62,7 @@ func TestNetworkRatesLegacyChipFieldsIgnored(t *testing.T) {
 	if len(n.CohortChips) != 4 || n.CohortChips[0] != "M5 Ultra" || n.CohortChips[3] != "M3 Ultra" {
 		t.Fatal(n.CohortChips)
 	}
-	if len(n.TierChips) != 2 || n.TierChips[0] != "M5 Pro" || n.TierChips[1] != "M3 Ultra" {
+	if len(n.TierChips) != 1 || n.TierChips[0] != "M5 Pro" {
 		t.Fatal(n.TierChips)
 	}
 }

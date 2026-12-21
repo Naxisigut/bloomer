@@ -78,7 +78,7 @@ test('candidates escape server strings', () => {
 test('candidate table shows short-window columns, provider counts, combined price and gain over current model', () => {
   const window = (usd, extra = {}) => ({ samples: 30, avg_providers: 5, busy_ratio: 0.5, requests_per_hour: 10, tokens_per_hour: 20000, usd_per_hour_micro: usd, trimmed_usd_per_hour_micro: '1000', ...extra });
   const rates = {
-    ...ratesBody, current_model: 'cur', window_samples: 5, interval_minutes: 2, long_window_minutes: 60, switch_advantage_ratio: 0.2, cohort_chips: ['M5 Ultra', 'M5 Max', 'M5 Pro', 'M3 Ultra'], tier_chips: ['M5 Pro', 'M3 Ultra'],
+    ...ratesBody, current_model: 'cur', window_samples: 5, interval_minutes: 2, long_window_minutes: 60, switch_advantage_ratio: 0.2, cohort_chips: ['M5 Ultra', 'M5 Max', 'M5 Pro', 'M3 Ultra'], tier_chips: ['M5 Pro'],
     candidates: [
       { model: 'best', downloaded: true, avg_providers: 4, busy_ratio: 0.25, requests_per_hour: 10, tokens_per_hour: 30000, usd_per_hour_micro: '150000', trimmed_usd_per_hour_micro: null, price_source: 'official', effective_price_micro: '570000', input_ratio: 8.3, ratio_source: 'network', cohort: 'tier', insufficient: false, tier_avg_providers: 4, all_avg_providers: 9, hour: window('90000') },
       { model: 'cur', downloaded: true, avg_providers: 6, busy_ratio: 0.5, requests_per_hour: 10, tokens_per_hour: 30000, usd_per_hour_micro: '100000', trimmed_usd_per_hour_micro: '80000', price_source: 'official', effective_price_micro: '2550000', input_ratio: 1.2, ratio_source: 'own', cohort: 'all', insufficient: false, tier_avg_providers: 1, all_avg_providers: 6, hour: window('100000') },
@@ -122,7 +122,7 @@ test('candidate table can show every model on all or tier, never mixed', () => {
     { model: 'best', downloaded: true, avg_providers: 3, requests_per_hour: 10, tokens_per_hour: 30000, usd_per_hour_micro: '150000', price_source: 'official', insufficient: false, tier_avg_providers: 3, all_avg_providers: 9, all: window(9, 18000, '90000'), tier: window(3, 30000, '150000') },
     { model: 'thin', downloaded: true, avg_providers: 6, requests_per_hour: 8, tokens_per_hour: 12000, usd_per_hour_micro: '60000', price_source: 'official', insufficient: false, tier_avg_providers: 1, all_avg_providers: 6, all: window(6, 12000, '60000'), tier: window(1, 48000, '240000') },
   ];
-  const rates = { ...ratesBody, tier_chips: ['M5 Pro', 'M3 Ultra'], min_providers: 3, current_model: 'thin', candidates };
+  const rates = { ...ratesBody, tier_chips: ['M5 Pro'], min_providers: 3, current_model: 'thin', candidates };
   assert.equal(resolveNetworkScope('tier', rates), 'tier');
   assert.equal(resolveNetworkScope('all', { ...rates, tier_chips: [] }), 'all');
   assert.equal(networkScopeToggleAvailable(rates, { series: [], all: [], tier: [] }), true);
@@ -135,7 +135,7 @@ test('candidate table can show every model on all or tier, never mixed', () => {
   const tierHtml = renderCandidatesTable(candidates, String, candidateTableOptions(rates, 'tier'));
   assert.match(tierHtml, /30,000/);
   assert.match(tierHtml, /48,000/);
-  assert.match(tierHtml, /（同档 M5 Pro\/M3 Ultra）/);
+  assert.match(tierHtml, /（同档 M5 Pro）/);
   assert.doesNotMatch(tierHtml, /18,000|12,000/);
   assert.equal(candidateForScope(candidates[1], 'tier', 3).insufficient, true);
   assert.equal(candidateForScope(candidates[1], 'all', 3).insufficient, false);
@@ -143,11 +143,11 @@ test('candidate table can show every model on all or tier, never mixed', () => {
 });
 
 test('tier_chips wins over legacy chip_tiers, and a chip_tiers-only payload still works', () => {
-  const both = { ...ratesBody, chip_tiers: ['Pro'], tier_chips: ['M5 Pro', 'M3 Ultra'] };
+  const both = { ...ratesBody, chip_tiers: ['Pro'], tier_chips: ['M5 Pro'] };
   assert.equal(validateNetworkRatesResponse(both), both);
-  assert.deepEqual(networkTierChips(both), ['M5 Pro', 'M3 Ultra']);
+  assert.deepEqual(networkTierChips(both), ['M5 Pro']);
   assert.equal(resolveNetworkScope('tier', both), 'tier');
-  assert.equal(candidateTableOptions(both, 'tier').scopeLabel, '同档 M5 Pro/M3 Ultra');
+  assert.equal(candidateTableOptions(both, 'tier').scopeLabel, '同档 M5 Pro');
 
   const legacy = { ...ratesBody, chip_tiers: ['Pro'] };
   assert.equal(validateNetworkRatesResponse(legacy), legacy);
